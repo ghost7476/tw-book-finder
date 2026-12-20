@@ -89,6 +89,7 @@ class BookFinderHandler(SimpleHTTPRequestHandler):
             return vals[0].strip() if vals else default
 
         q = param("q")
+        topic = param("topic")
         age = param("age")
         category = param("category")
         media_type = param("media_type")
@@ -97,6 +98,7 @@ class BookFinderHandler(SimpleHTTPRequestHandler):
         hide_exam = param("hide_exam", "1") != "0"
         moc_only = param("moc_only", "0") == "1"
         moc_star = param("moc_star", "0") == "1"
+        has_cover = param("has_cover", "0") == "1"
         sort = param("sort", "date_desc")
         page = max(1, int(param("page", "1") or 1))
         limit = min(60, max(1, int(param("limit", "24") or 24)))
@@ -113,6 +115,8 @@ class BookFinderHandler(SimpleHTTPRequestHandler):
             where.append("is_moc = 1")
         if moc_star:
             where.append("is_moc_star = 1")
+        if has_cover:
+            where.append("cover_url != ''")
         if age:
             ages = [s.strip() for s in age.split(",") if s.strip()]
             if len(ages) == 1:
@@ -135,10 +139,21 @@ class BookFinderHandler(SimpleHTTPRequestHandler):
         if year > 0:
             where.append("pub_year = ?")
             binds.append(year)
+        if topic:
+            terms = [s.strip() for s in topic.split(",") if s.strip()][:12]
+            if terms:
+                or_parts = []
+                for t in terms:
+                    like = f"%{t}%"
+                    or_parts.append("(title LIKE ? OR keywords LIKE ? OR summary LIKE ? OR subject LIKE ?)")
+                    binds.extend([like] * 4)
+                where.append(f"({' OR '.join(or_parts)})")
         if q:
-            like = f"%{q}%"
-            where.append("(title LIKE ? OR author LIKE ? OR publisher LIKE ? OR keywords LIKE ? OR isbn LIKE ? OR summary LIKE ?)")
-            binds.extend([like] * 6)
+            tokens = [t for t in q.split() if t][:6]
+            for tok in tokens:
+                like = f"%{tok}%"
+                where.append("(title LIKE ? OR author LIKE ? OR publisher LIKE ? OR keywords LIKE ? OR isbn LIKE ? OR summary LIKE ?)")
+                binds.extend([like] * 6)
 
         where_sql = f"WHERE {' AND '.join(where)}" if where else ""
 

@@ -165,6 +165,81 @@ body {
   background: var(--accent-hover);
 }
 
+/* Topic Chips */
+.topic-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 14px;
+}
+
+.topic-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-right: 2px;
+}
+
+.topic-chip {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.topic-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.topic-chip.active {
+  background: #1f2937;
+  border-color: #1f2937;
+  color: #fff;
+}
+
+/* Smart Search Banner */
+.smart-banner {
+  margin-top: 14px;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13.5px;
+  color: #9a3412;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.smart-banner[hidden] {
+  display: none;
+}
+
+.smart-relax-btn {
+  background: #fff;
+  border: 1px solid #ea580c;
+  color: #c2410c;
+  border-radius: 7px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.smart-relax-btn:hover {
+  background: #c2410c;
+  color: #fff;
+}
+
 .filter-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));

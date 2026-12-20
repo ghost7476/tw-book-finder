@@ -1,5 +1,8 @@
 const state = {
   q: "",
+  rawQuery: "",
+  topicKey: "",
+  topicTerms: "",
   age: "",
   category: "",
   media_type: "",
@@ -9,9 +12,24 @@ const state = {
   hide_exam: true,
   moc_only: false,
   moc_star: false,
+  has_cover: false,
   page: 1,
   limit: 24,
   activePreset: "",
+  parsedSummary: [],
+};
+
+const TOPIC_SYNONYMS = {
+  "武俠": ["武俠", "江湖", "功夫", "武林", "劍客", "大俠", "武術", "少林", "俠客", "拳法"],
+  "推理": ["推理", "偵探", "懸疑", "密室", "破案", "謎團", "解謎", "福爾摩斯"],
+  "恐龍": ["恐龍", "暴龍", "霸王龍", "動物", "昆蟲", "海洋生物", "野生動物"],
+  "科普": ["科學", "科普", "實驗", "物理", "化學", "生物", "宇宙", "天文", "自然", "數學"],
+  "歷史": ["歷史", "成語", "三國", "戰國", "朝代", "台灣史", "臺灣史", "世界史", "古文明"],
+  "奇幻": ["奇幻", "魔法", "冒險", "勇者", "精靈", "巫師", "異世界", "穿越"],
+  "幽默": ["幽默", "爆笑", "搞笑", "笑話", "日常", "逗趣", "趣味"],
+  "運動": ["運動", "棒球", "籃球", "足球", "排球", "網球", "羽球", "跑步", "競技"],
+  "理財": ["理財", "金錢", "存錢", "投資", "經濟", "財商", "零用錢"],
+  "料理": ["料理", "美食", "烘焙", "甜點", "食譜", "烹飪", "做菜"],
 };
 
 const els = {
@@ -26,6 +44,8 @@ const els = {
   safeCheck: document.getElementById("safeCheck"),
   hideExamCheck: document.getElementById("hideExamCheck"),
   mocOnlyCheck: document.getElementById("mocOnlyCheck"),
+  hasCoverCheck: document.getElementById("hasCoverCheck"),
+  smartBanner: document.getElementById("smartBanner"),
   resultCount: document.getElementById("resultCount"),
   bookGrid: document.getElementById("bookGrid"),
   topPager: document.getElementById("topPager"),
@@ -126,7 +146,7 @@ function externalLinks(isbn, title) {
 }
 
 function syncControlsFromState() {
-  els.qInput.value = state.q;
+  els.qInput.value = state.rawQuery || state.q;
   els.ageSelect.value = state.age;
   els.categorySelect.value = state.category;
   els.mediaSelect.value = state.media_type;
@@ -135,15 +155,143 @@ function syncControlsFromState() {
   els.safeCheck.checked = state.safe;
   els.hideExamCheck.checked = state.hide_exam;
   els.mocOnlyCheck.checked = state.moc_only;
+  els.hasCoverCheck.checked = state.has_cover;
 
   document.querySelectorAll(".preset-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.preset === state.activePreset);
   });
+  document.querySelectorAll(".topic-chip").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.topic === state.topicKey);
+  });
+}
+
+function parseNaturalQuery(raw) {
+  let text = (raw || "").trim();
+  const parsed = { age: "", category: "", media_type: "", topicKey: "", topicTerms: "", remainingQ: text, notes: [] };
+  if (!text || /^[0-9Xx\-]{10,17}$/.test(text)) return parsed;
+
+  // 1. Detect age intent
+  const ageRules = [
+    { re: /(嬰幼兒|寶寶|0-3歲|0到3歲)/g, val: "嬰幼兒(0-3歲)", label: "嬰幼兒 (0-3歲)" },
+    { re: /(幼兒|幼稚園|幼兒園|學齡前|3-6歲|3到6歲)/g, val: "幼兒(3-6歲)", label: "幼兒 (3-6歲)" },
+    { re: /(國小|小學|小學生|低年級|中年級|高年級|兒童|小朋友|小孩|6-12歲)/g, val: "兒童(6-12歲)", label: "兒童／國小 (6-12歲)" },
+    { re: /(國中|國中生|高中|高中生|青少年|中學)/g, val: "青少年", label: "青少年" },
+    { re: /(大人|成人|大人看)/g, val: "成人(一般)", label: "成人 (一般)" },
+  ];
+  for (const r of ageRules) {
+    if (r.re.test(text)) {
+      parsed.age = r.val;
+      parsed.notes.push(`年齡「${r.label}」`);
+      text = text.replace(r.re, " ");
+      break;
+    }
+  }
+
+  // 2. Detect category intent
+  const catRules = [
+    { re: /(漫畫書|漫畫)/g, val: "漫畫書", label: "漫畫書" },
+    { re: /(繪本|圖畫書|童書|兒童讀物|橋梁書|橋樑書)/g, val: "兒童讀物", label: "兒童讀物" },
+    { re: /(輕小說|小說)/g, val: "小說", label: "小說" },
+    { re: /(心理勵志|勵志)/g, val: "心理勵志", label: "心理勵志" },
+    { re: /(商業理財)/g, val: "商業理財", label: "商業理財" },
+    { re: /(人文史地)/g, val: "人文史地", label: "人文史地" },
+  ];
+  for (const r of catRules) {
+    if (r.re.test(text)) {
+      parsed.category = r.val;
+      parsed.notes.push(`分類「${r.label}」`);
+      text = text.replace(r.re, " ");
+      break;
+    }
+  }
+
+  // 3. Detect media type
+  if (/電子書/.test(text)) {
+    parsed.media_type = "數位平台電子書";
+    parsed.notes.push("電子書");
+    text = text.replace(/電子書/g, " ");
+  } else if (/實體書/.test(text)) {
+    parsed.media_type = "圖書";
+    parsed.notes.push("實體書");
+    text = text.replace(/實體書/g, " ");
+  }
+
+  // 4. Strip conversational filler words
+  text = text.replace(/(適合|可以看的|可以看|給|想找|想要|推薦|好看的|有趣的|的書|書籍|讀物|看|的|跟|和|與)/g, " ").trim();
+
+  // 5. Match topic synonym groups
+  for (const [key, syns] of Object.entries(TOPIC_SYNONYMS)) {
+    const hit = syns.find((s) => text.includes(s));
+    if (hit) {
+      parsed.topicKey = key;
+      parsed.topicTerms = syns.join(",");
+      parsed.notes.push(`主題「${key}」(自動涵蓋 ${syns.slice(0, 4).join("／")}…)`);
+      text = text.replace(new RegExp(hit, "g"), " ").trim();
+      break;
+    }
+  }
+
+  parsed.remainingQ = text.replace(/\s+/g, " ").trim();
+  if (parsed.remainingQ && parsed.notes.length > 0) {
+    parsed.notes.push(`關鍵字「${parsed.remainingQ}」`);
+  }
+  return parsed;
+}
+
+function renderSmartBanner(total) {
+  const parts = [];
+  if (state.parsedSummary.length > 0) {
+    parts.push(`<span>🔍 已智慧解析：<strong>${state.parsedSummary.join(" ＋ ")}</strong></span>`);
+  } else if (state.topicKey) {
+    const syns = TOPIC_SYNONYMS[state.topicKey] || [];
+    parts.push(`<span>🏷️ 主題標籤：<strong>${escHtml(state.topicKey)}</strong>（自動比對 ${syns.slice(0, 5).join("、")}…）</span>`);
+  }
+
+  // Offer 1-click age relaxation when kid results are scarce
+  let relaxBtn = "";
+  if (total < 8 && (state.age === "兒童(6-12歲)" || state.age === "幼兒(3-6歲),兒童(6-12歲)")) {
+    relaxBtn = `<button class="smart-relax-btn" id="relaxAgeBtn">放寬為「國小＋青少年」普遍級看看 →</button>`;
+  } else if (total < 8 && state.age === "兒童(6-12歲),青少年") {
+    relaxBtn = `<button class="smart-relax-btn" id="relaxAllAgeBtn">放寬為「不限年齡」普遍級看看 →</button>`;
+  }
+
+  if (!parts.length && !relaxBtn) {
+    els.smartBanner.hidden = true;
+    return;
+  }
+
+  els.smartBanner.hidden = false;
+  els.smartBanner.innerHTML = parts.join("") + relaxBtn;
+
+  const rb = document.getElementById("relaxAgeBtn");
+  if (rb) {
+    rb.addEventListener("click", () => {
+      state.age = "兒童(6-12歲),青少年";
+      state.parsedSummary = state.parsedSummary.map((n) => (n.startsWith("年齡") ? "年齡「國小＋青少年」" : n));
+      state.page = 1;
+      syncControlsFromState();
+      loadBooks();
+    });
+  }
+  const rab = document.getElementById("relaxAllAgeBtn");
+  if (rab) {
+    rab.addEventListener("click", () => {
+      state.age = "";
+      state.parsedSummary = state.parsedSummary.filter((n) => !n.startsWith("年齡"));
+      state.page = 1;
+      syncControlsFromState();
+      loadBooks();
+    });
+  }
 }
 
 function applyPreset(name) {
   state.page = 1;
   state.q = "";
+  state.rawQuery = "";
+  state.topicKey = "";
+  state.topicTerms = "";
+  state.parsedSummary = [];
   state.age = "";
   state.category = "";
   state.media_type = "";
@@ -153,6 +301,7 @@ function applyPreset(name) {
   state.hide_exam = true;
   state.moc_only = false;
   state.moc_star = false;
+  state.has_cover = false;
   state.activePreset = name === "reset" ? "" : name;
 
   if (name === "kid_comics") {
@@ -233,12 +382,19 @@ function renderPager(container, page, totalPages) {
   });
 }
 
+let autoEnrichPaused = false;
+let currentRenderToken = 0;
+
 async function enrichBookOnDemand(book, cardEl) {
   if (!book || book.enriched_at || (book.cover_url && book.summary)) return null;
   try {
     const res = await fetch(`/api/enrich?isbn=${encodeURIComponent(book.isbn)}`);
     if (!res.ok) return null;
     const data = await res.json();
+    if (data.rate_limited) {
+      autoEnrichPaused = true;
+      return data;
+    }
     book.enriched_at = "done";
     if (data.cover_url && !book.cover_url) {
       book.cover_url = data.cover_url;
@@ -252,11 +408,33 @@ async function enrichBookOnDemand(book, cardEl) {
     }
     if (data.summary && !book.summary) {
       book.summary = data.summary;
+      if (cardEl && !cardEl.querySelector(".book-summary")) {
+        const actions = cardEl.querySelector(".card-actions");
+        if (actions) {
+          const sumEl = document.createElement("div");
+          sumEl.className = "book-summary";
+          sumEl.textContent = book.summary;
+          cardEl.insertBefore(sumEl, actions);
+        }
+      }
     }
     return data;
   } catch {
     return null;
   }
+}
+
+async function runBackgroundEnrich(queue, renderToken) {
+  if (autoEnrichPaused || !queue.length) return;
+  const targets = queue.slice(0, 8);
+  let idx = 0;
+  async function worker() {
+    while (idx < targets.length && !autoEnrichPaused && renderToken === currentRenderToken) {
+      const { book, card } = targets[idx++];
+      await enrichBookOnDemand(book, card);
+    }
+  }
+  await Promise.all([worker(), worker()]);
 }
 
 function openModal(book, cardEl) {
@@ -339,6 +517,7 @@ async function loadBooks() {
 
   const params = new URLSearchParams();
   if (state.q) params.set("q", state.q);
+  if (state.topicTerms) params.set("topic", state.topicTerms);
   if (state.age) params.set("age", state.age);
   if (state.category) params.set("category", state.category);
   if (state.media_type) params.set("media_type", state.media_type);
@@ -348,6 +527,7 @@ async function loadBooks() {
   params.set("hide_exam", state.hide_exam ? "1" : "0");
   if (state.moc_only) params.set("moc_only", "1");
   if (state.moc_star) params.set("moc_star", "1");
+  if (state.has_cover) params.set("has_cover", "1");
   params.set("page", String(state.page));
   params.set("limit", String(state.limit));
 
@@ -357,6 +537,7 @@ async function loadBooks() {
     if (data.error) throw new Error(data.error);
 
     els.resultCount.innerHTML = `共找到 <strong>${Number(data.total).toLocaleString("zh-TW")}</strong> 本符合條件的圖書`;
+    renderSmartBanner(data.total);
     renderPager(els.topPager, data.page, data.total_pages);
     renderPager(els.bottomPager, data.page, data.total_pages);
 
@@ -366,6 +547,8 @@ async function loadBooks() {
     }
 
     const frag = document.createDocumentFragment();
+    const enrichQueue = [];
+    const renderToken = ++currentRenderToken;
     data.items.forEach((book) => {
       const card = document.createElement("article");
       card.className = `book-card${book.is_moc ? " is-moc" : ""}`;
@@ -404,18 +587,51 @@ async function loadBooks() {
       card.querySelector(".book-cover").addEventListener("click", () => openModal(book, card));
       card.querySelector(".book-title").addEventListener("click", () => openModal(book, card));
       card.querySelector(".detail-btn").addEventListener("click", () => openModal(book, card));
+      if (!book.enriched_at && !book.cover_url) {
+        enrichQueue.push({ book, card });
+      }
       frag.appendChild(card);
     });
 
     els.bookGrid.innerHTML = "";
     els.bookGrid.appendChild(frag);
+
+    // Automatically enrich up to 8 un-enriched cards on this page in the background
+    if (enrichQueue.length > 0 && !autoEnrichPaused) {
+      runBackgroundEnrich(enrichQueue, renderToken);
+    }
   } catch (err) {
     els.bookGrid.innerHTML = `<div class="empty-state">載入失敗：${escHtml(err.message)}</div>`;
   }
 }
 
+function onSmartSearch() {
+  const raw = els.qInput.value.trim();
+  state.rawQuery = raw;
+  state.activePreset = "";
+  state.page = 1;
+
+  const parsed = parseNaturalQuery(raw);
+  if (parsed.notes.length > 0) {
+    if (parsed.age) state.age = parsed.age;
+    if (parsed.category) state.category = parsed.category;
+    if (parsed.media_type) state.media_type = parsed.media_type;
+    if (parsed.topicKey) {
+      state.topicKey = parsed.topicKey;
+      state.topicTerms = parsed.topicTerms;
+    }
+    state.q = parsed.remainingQ;
+    state.parsedSummary = parsed.notes;
+  } else {
+    state.q = raw;
+    state.parsedSummary = [];
+  }
+
+  syncControlsFromState();
+  loadBooks();
+}
+
 function onFilterChange() {
-  state.q = els.qInput.value.trim();
   state.age = els.ageSelect.value;
   state.category = els.categorySelect.value;
   state.media_type = els.mediaSelect.value;
@@ -424,20 +640,39 @@ function onFilterChange() {
   state.safe = els.safeCheck.checked;
   state.hide_exam = els.hideExamCheck.checked;
   state.moc_only = els.mocOnlyCheck.checked;
+  state.has_cover = els.hasCoverCheck.checked;
   state.moc_star = false;
   state.activePreset = "";
+  state.parsedSummary = [];
   state.page = 1;
   syncControlsFromState();
   loadBooks();
 }
 
-els.searchBtn.addEventListener("click", onFilterChange);
+els.searchBtn.addEventListener("click", onSmartSearch);
 els.qInput.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") onFilterChange();
+  if (e.key === "Enter") onSmartSearch();
 });
-[els.ageSelect, els.categorySelect, els.mediaSelect, els.yearSelect, els.sortSelect, els.safeCheck, els.hideExamCheck, els.mocOnlyCheck].forEach(
+[els.ageSelect, els.categorySelect, els.mediaSelect, els.yearSelect, els.sortSelect, els.safeCheck, els.hideExamCheck, els.mocOnlyCheck, els.hasCoverCheck].forEach(
   (el) => el.addEventListener("change", onFilterChange)
 );
+
+document.querySelectorAll(".topic-chip").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const key = btn.dataset.topic;
+    if (state.topicKey === key) {
+      state.topicKey = "";
+      state.topicTerms = "";
+    } else {
+      state.topicKey = key;
+      state.topicTerms = (TOPIC_SYNONYMS[key] || [key]).join(",");
+    }
+    state.parsedSummary = [];
+    state.page = 1;
+    syncControlsFromState();
+    loadBooks();
+  });
+});
 
 document.querySelectorAll(".preset-btn").forEach((btn) => {
   btn.addEventListener("click", () => applyPreset(btn.dataset.preset));

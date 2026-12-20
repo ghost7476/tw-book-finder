@@ -38,10 +38,24 @@
         <input
           type="search"
           id="qInput"
-          placeholder="搜尋書名、作者、出版社、關鍵字或 ISBN…"
+          placeholder="試試自然輸入：「國小可以看的武俠漫畫」、「幼兒恐龍繪本」、「國中推理小說」或書名/作者/ISBN…"
           autocomplete="off"
         />
-        <button id="searchBtn" class="btn-primary">搜尋</button>
+        <button id="searchBtn" class="btn-primary">智慧搜尋</button>
+      </div>
+
+      <div class="topic-bar" id="topicBar" aria-label="主題興趣篩選">
+        <span class="topic-label">主題標籤：</span>
+        <button class="topic-chip" data-topic="武俠">⚔️ 武俠功夫</button>
+        <button class="topic-chip" data-topic="推理">🔍 推理偵探</button>
+        <button class="topic-chip" data-topic="恐龍">🦕 恐龍動物</button>
+        <button class="topic-chip" data-topic="科普">🧪 科普實驗</button>
+        <button class="topic-chip" data-topic="歷史">🏛️ 歷史成語</button>
+        <button class="topic-chip" data-topic="奇幻">🧙 奇幻冒險</button>
+        <button class="topic-chip" data-topic="幽默">😂 幽默爆笑</button>
+        <button class="topic-chip" data-topic="運動">⚽ 運動熱血</button>
+        <button class="topic-chip" data-topic="理財">💰 理財生活</button>
+        <button class="topic-chip" data-topic="料理">🍳 料理美食</button>
       </div>
 
       <div class="filter-grid">
@@ -51,9 +65,10 @@
             <option value="">全部年齡層</option>
             <option value="嬰幼兒(0-3歲)">嬰幼兒 (0-3歲)</option>
             <option value="幼兒(3-6歲)">幼兒 (3-6歲)</option>
-            <option value="兒童(6-12歲)">兒童 (6-12歲)</option>
-            <option value="幼兒(3-6歲),兒童(6-12歲)">幼兒＋兒童 (3-12歲)</option>
-            <option value="青少年">青少年</option>
+            <option value="兒童(6-12歲)">兒童／國小 (6-12歲)</option>
+            <option value="幼兒(3-6歲),兒童(6-12歲)">幼兒＋國小 (3-12歲)</option>
+            <option value="兒童(6-12歲),青少年">國小＋青少年</option>
+            <option value="青少年">青少年 (國中/高中)</option>
             <option value="成人(一般)">成人 (一般)</option>
             <option value="成人(學術)">成人 (學術)</option>
           </select>
@@ -108,8 +123,15 @@
           <input type="checkbox" id="mocOnlyCheck" />
           <span>🌟 只看文化部評選好書（附專家簡介）</span>
         </label>
+        <label class="checkbox-pill">
+          <input type="checkbox" id="hasCoverCheck" />
+          <span>🖼️ 只看有真實封面的書</span>
+        </label>
       </div>
     </section>
+
+    <!-- Smart Search Banner -->
+    <div id="smartBanner" class="smart-banner" hidden></div>
 
     <!-- Results Header -->
     <div class="results-bar">

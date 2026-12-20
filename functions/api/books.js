@@ -6,6 +6,7 @@ export async function onRequestGet({ request, env }) {
   const p = url.searchParams;
 
   const q = (p.get("q") || "").trim();
+  const topic = (p.get("topic") || "").trim();
   const age = (p.get("age") || "").trim();
   const category = (p.get("category") || "").trim();
   const mediaType = (p.get("media_type") || "").trim();
@@ -14,6 +15,7 @@ export async function onRequestGet({ request, env }) {
   const hideExam = p.get("hide_exam") !== "0"; // default hide 考試用書 / 教科書
   const mocOnly = p.get("moc_only") === "1";
   const mocStarOnly = p.get("moc_star") === "1";
+  const hasCover = p.get("has_cover") === "1";
   const sort = p.get("sort") || "date_desc";
   const page = Math.max(1, parseInt(p.get("page") || "1", 10) || 1);
   const limit = Math.min(60, Math.max(1, parseInt(p.get("limit") || "24", 10) || 24));
@@ -33,6 +35,9 @@ export async function onRequestGet({ request, env }) {
   }
   if (mocStarOnly) {
     where.push("is_moc_star = 1");
+  }
+  if (hasCover) {
+    where.push("cover_url != ''");
   }
   if (age) {
     const ages = age.split(",").map((s) => s.trim()).filter(Boolean);
@@ -62,10 +67,26 @@ export async function onRequestGet({ request, env }) {
     where.push("pub_year = ?");
     binds.push(year);
   }
+  if (topic) {
+    const terms = topic.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 12);
+    if (terms.length) {
+      const orParts = [];
+      for (const t of terms) {
+        const like = `%${t}%`;
+        orParts.push("(title LIKE ? OR keywords LIKE ? OR summary LIKE ? OR subject LIKE ?)");
+        binds.push(like, like, like, like);
+      }
+      where.push(`(${orParts.join(" OR ")})`);
+    }
+  }
   if (q) {
-    const like = `%${q}%`;
-    where.push("(title LIKE ? OR author LIKE ? OR publisher LIKE ? OR keywords LIKE ? OR isbn LIKE ? OR summary LIKE ?)");
-    binds.push(like, like, like, like, like, like);
+    // Support space-separated multi-keyword AND search
+    const tokens = q.split(/\s+/).filter(Boolean).slice(0, 6);
+    for (const tok of tokens) {
+      const like = `%${tok}%`;
+      where.push("(title LIKE ? OR author LIKE ? OR publisher LIKE ? OR keywords LIKE ? OR isbn LIKE ? OR summary LIKE ?)");
+      binds.push(like, like, like, like, like, like);
+    }
   }
 
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
