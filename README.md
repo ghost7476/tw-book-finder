@@ -2,13 +2,32 @@
 
 整合台灣官方開放資料，讓家長與讀者可以依**適讀年齡層**、**書店分類**、**分級註記（自動隱藏限制級）**與**文化部評選好書**快速找書，並一鍵查詢博客來與全國圖書館館藏。
 
-## 資料來源
+## 資料來源、圖片來源與授權聲明
 
-1. **國家圖書館「臺灣出版新書預告書訊」**（政府資料開放平臺資料集 `6730` + `isbn.ncl.edu.tw`）
+本專案僅作為台灣圖書分齡檢索與閱讀推廣之非商業工具，所有書封圖片、書名、簡介與評審推薦語之著作權均歸原出版社、作者及原資料來源單位所有：
+
+### 📚 書目資料來源
+1. **國家圖書館「臺灣出版新書預告書訊」**（[政府資料開放平臺資料集 6730](https://data.gov.tw/dataset/6730) / `isbn.ncl.edu.tw`）
    - 收錄 2024 年 1 月至今逾 18 萬筆台灣 ISBN 新書資料
    - 內建「適讀對象」、「分級註記」、「建議上架分類」、「實體/電子書」等欄位
-2. **文化部「中小學生讀物選介」**（`book.moc.gov.tw`）
-   - 收錄官方評審精選兒少好書與「精選之星」，附細分適讀年齡與專家推薦簡介
+2. **文化部「中小學生讀物選介」**（[book.moc.gov.tw](https://book.moc.gov.tw/)）
+   - 收錄官方評審精選兒少好書（639 本）與「精選之星」，附細分適讀年齡與專家推薦簡介
+3. **Openbook 閱讀誌「Openbook 好書獎」**（[openbook.org.tw](https://www.openbook.org.tw/)）
+   - 收錄 2020–2026 歷屆 280 本年度好書、年度童書與年度青少年圖書，附評審推薦語與完整書評連結
+
+### 🖼️ 封面圖片與簡介來源
+1. **文化部「中小學生讀物選介」**：官方獲選書目封面圖（`book.moc.gov.tw`）與評選推薦簡介
+2. **Openbook 閱讀誌**：歷年好書獎專題封面圖（`openbook.org.tw`）與評審推薦語
+3. **Google Books API**（[developers.google.com/books](https://developers.google.com/books)）：透過 `/api/enrich` 依 ISBN 與書名＋出版社備援即時查詢封面與內容簡介，並快取至 Cloudflare D1（需設定 `GOOGLE_BOOKS_API_KEY`）
+4. **Open Library Covers API**（[openlibrary.org](https://openlibrary.org/dev/docs/api/covers)）：開放圖書封面備援來源
+5. **本站虛擬書封**：若上述開放來源皆無收錄封面，前端會依分類配色自動呈現仿實體書封排版
+
+### 🔎 外部查詢導流
+書籍詳情卡片提供一鍵導向連結，方便讀者直接查詢購書與借閱：
+- 博客來網路書店（`search.books.com.tw`）
+- 全國圖書書目資訊網 NBINet（`nbinet3.ncl.edu.tw`）
+- 臺北市立圖書館館藏查詢（`book.tpml.edu.tw`）
+- Openbook 評審完整書評原頁（`openbook.org.tw`）
 
 ## 本機快速啟動（零套件依賴）
 

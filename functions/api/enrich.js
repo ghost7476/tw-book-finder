@@ -1,9 +1,27 @@
 // Cloudflare Pages Function: GET /api/enrich?isbn=...
-// On-demand enrichment via Google Books API (supports optional env.GOOGLE_BOOKS_API_KEY)
-// with automatic Cloudflare D1 caching.
+// Multi-tier on-demand enrichment with automatic Cloudflare D1 caching:
+//   1. Google Books exact ISBN lookup
+//   2. Google Books raw ISBN lookup (verified by industryIdentifiers)
+//   3. Google Books title + publisher fallback (catches ebook editions of print books)
+//   4. Open Library Covers API fallback
+
+function normTitle(str) {
+  return String(str || "")
+    .replace(/[\s　:：\-—─（）()【】\[\]《》「」『』,，.。!！?？·・‧=＝～~]+/g, "")
+    .toLowerCase();
+}
+
+function cleanBaseTitle(str) {
+  return String(str || "")
+    .replace(/\s*\(第\d+冊\)\s*/g, "")
+    .replace(/\s*\.\s*\d+\s*$/g, "")
+    .replace(/\s*[\(（]全[\)）]\s*/g, "")
+    .split("=")[0]
+    .trim();
+}
 
 async function queryGoogleBooks(query, apiKey) {
-  let url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=3`;
+  let url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=5`;
   if (apiKey) {
     url += `&key=${encodeURIComponent(apiKey)}`;
   }
@@ -31,16 +49,31 @@ function extractVolume(item) {
   return { cover_url: cover, summary };
 }
 
-async function lookupGoogleBooks(isbn, apiKey) {
+async function checkOpenLibraryCover(isbn) {
+  const url = `https://covers.openlibrary.org/b/isbn/${encodeURIComponent(isbn)}-M.jpg?default=false`;
   try {
-    // 1. Exact ISBN lookup
+    const r = await fetch(url, { method: "HEAD" });
+    if (r.ok && (r.headers.get("Content-Type") || "").startsWith("image/")) {
+      return `https://covers.openlibrary.org/b/isbn/${encodeURIComponent(isbn)}-M.jpg`;
+    }
+  } catch {
+    // ignore
+  }
+  return "";
+}
+
+async function lookupCoverAndSummary(row, apiKey) {
+  const isbn = row.isbn;
+  try {
+    // 1. Exact ISBN lookup on Google Books
     const r1 = await queryGoogleBooks(`isbn:${isbn}`, apiKey);
     if (r1.status === 429) return { cover_url: "", summary: "", ok: false, rate_limited: true };
     if (r1.status === 200 && r1.items.length > 0) {
-      return { ...extractVolume(r1.items[0]), ok: true, rate_limited: false };
+      const ex = extractVolume(r1.items[0]);
+      if (ex.cover_url || ex.summary) return { ...ex, ok: true, rate_limited: false };
     }
 
-    // 2. Fallback raw ISBN query (matches books where Google indexed ISBN in identifiers)
+    // 2. Fallback raw ISBN query (verified via industryIdentifiers)
     const r2 = await queryGoogleBooks(isbn, apiKey);
     if (r2.status === 429) return { cover_url: "", summary: "", ok: false, rate_limited: true };
     if (r2.status === 200 && r2.items.length > 0) {
@@ -49,8 +82,37 @@ async function lookupGoogleBooks(isbn, apiKey) {
         return ids.some((x) => String(x.identifier || "").replace(/[^0-9Xx]/g, "").toUpperCase() === isbn);
       });
       if (matched) {
-        return { ...extractVolume(matched), ok: true, rate_limited: false };
+        const ex = extractVolume(matched);
+        if (ex.cover_url || ex.summary) return { ...ex, ok: true, rate_limited: false };
       }
+    }
+
+    // 3. Title + Publisher fallback on Google Books (finds ebook edition covers for print books)
+    const baseTitle = cleanBaseTitle(row.title);
+    const normTarget = normTitle(baseTitle);
+    if (normTarget.length >= 2) {
+      const pub = (row.publisher || "").trim();
+      const q3 = pub ? `intitle:${baseTitle} ${pub}` : `intitle:${baseTitle}`;
+      const r3 = await queryGoogleBooks(q3, apiKey);
+      if (r3.status === 429) return { cover_url: "", summary: "", ok: false, rate_limited: true };
+      if (r3.status === 200 && r3.items.length > 0) {
+        const best = r3.items.find((it) => {
+          const vt = normTitle((it.volumeInfo && it.volumeInfo.title) || "");
+          if (!vt) return false;
+          const img = it.volumeInfo && it.volumeInfo.imageLinks;
+          return img && (vt === normTarget || vt.includes(normTarget) || normTarget.includes(vt));
+        });
+        if (best) {
+          const ex = extractVolume(best);
+          if (ex.cover_url || ex.summary) return { ...ex, ok: true, rate_limited: false };
+        }
+      }
+    }
+
+    // 4. Open Library cover fallback
+    const olCover = await checkOpenLibraryCover(isbn);
+    if (olCover) {
+      return { cover_url: olCover, summary: "", ok: true, rate_limited: false };
     }
 
     return { cover_url: "", summary: "", ok: r1.status === 200, rate_limited: false };
@@ -62,13 +124,14 @@ async function lookupGoogleBooks(isbn, apiKey) {
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const isbn = (url.searchParams.get("isbn") || "").replace(/[^0-9Xx]/g, "").toUpperCase();
+  const force = url.searchParams.get("force") === "1";
   if (!isbn || (isbn.length !== 10 && isbn.length !== 13)) {
     return Response.json({ error: "Invalid ISBN" }, { status: 400 });
   }
 
   try {
     const row = await env.DB.prepare(
-      "SELECT isbn, cover_url, summary, enriched_at FROM books WHERE isbn = ?"
+      "SELECT isbn, title, publisher, cover_url, summary, enriched_at FROM books WHERE isbn = ?"
     )
       .bind(isbn)
       .first();
@@ -77,8 +140,7 @@ export async function onRequestGet({ request, env }) {
       return Response.json({ error: "Book not found" }, { status: 404 });
     }
 
-    // Already enriched or checked before -> return cached D1 result immediately
-    if (row.enriched_at) {
+    if (row.enriched_at && !force) {
       return Response.json(
         {
           isbn: row.isbn,
@@ -92,11 +154,10 @@ export async function onRequestGet({ request, env }) {
     }
 
     const apiKey = env.GOOGLE_BOOKS_API_KEY || "";
-    const res = await lookupGoogleBooks(isbn, apiKey);
+    const res = await lookupCoverAndSummary(row, apiKey);
     const finalCover = row.cover_url || res.cover_url || "";
     const finalSummary = row.summary || res.summary || "";
 
-    // Only persist to D1 when Google Books returned a valid 200 response (never cache 429)
     if (res.ok) {
       const stamp = finalCover || finalSummary ? new Date().toISOString().slice(0, 10) : "checked";
       await env.DB.prepare(

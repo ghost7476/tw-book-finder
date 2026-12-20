@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>台灣圖書分齡探索站｜依年齡、分類與安全分級找好書</title>
-  <link rel="stylesheet" href="/styles.css?v=3" />
+  <link rel="stylesheet" href="/styles.css?v=4" />
 </head>
 <body>
   <header class="hero">
@@ -197,11 +197,30 @@
   </dialog>
 
   <footer class="footer">
-    <div class="container">
-      資料來源：國家圖書館「臺灣出版新書預告書訊」（政府資料開放平臺）＆ 文化部「中小學生讀物選介」。本網站僅提供書目檢索與分齡篩選，點擊外部連結可查詢書店與各縣市圖書館館藏。
+    <div class="container footer-grid">
+      <div class="footer-col">
+        <h4>📚 書目資料來源</h4>
+        <ul>
+          <li><a href="https://data.gov.tw/dataset/6730" target="_blank" rel="noopener">國家圖書館「臺灣出版新書預告書訊」</a>（政府資料開放平臺資料集 6730）</li>
+          <li><a href="https://book.moc.gov.tw/" target="_blank" rel="noopener">文化部「中小學生讀物選介」</a>（官方評選書單與分齡建議）</li>
+          <li><a href="https://www.openbook.org.tw/" target="_blank" rel="noopener">Openbook 閱讀誌「Openbook 好書獎」</a>（2020–2026 歷屆好書、童書與青少年圖書）</li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>🖼️ 封面圖片與簡介來源</h4>
+        <ul>
+          <li>文化部「中小學生讀物選介」官方書封與評選簡介（<code>book.moc.gov.tw</code>）</li>
+          <li>Openbook 閱讀誌歷年好書獎專題圖片與評審推薦語（<code>openbook.org.tw</code>）</li>
+          <li><a href="https://developers.google.com/books" target="_blank" rel="noopener">Google Books API</a>（即時查詢書封與內容簡介並快取）</li>
+          <li><a href="https://openlibrary.org/dev/docs/api/covers" target="_blank" rel="noopener">Open Library Covers API</a>（開放圖書封面備援）</li>
+        </ul>
+      </div>
+      <div class="footer-note">
+        本網站僅作為台灣圖書分齡檢索與閱讀推廣之非商業工具。所有書籍封面、書名、內容簡介與評審推薦文之著作權均歸原出版社、作者及原資料來源單位所有；如無開放封面圖片則顯示本站自動排版之虛擬書封。點擊書籍連結將導向原書評頁、書店或各公共圖書館館藏系統。
+      </div>
     </div>
   </footer>
 
-  <script src="/app.js?v=3"></script>
+  <script src="/app.js?v=5"></script>
 </body>
 </html>

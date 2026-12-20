@@ -26,7 +26,7 @@ export async function onRequestGet({ request, env }) {
   const hasCover = p.get("has_cover") === "1";
   const publishedOnly = p.get("published_only") === "1";
   const award = (p.get("award") || "").trim();
-  const maxPubDate = new Date(Date.now() + 45 * 86400000).toISOString().slice(0, 7);
+  const maxPubDate = new Date().toISOString().slice(0, 7);
   const sort = p.get("sort") || "date_desc";
   const page = Math.max(1, parseInt(p.get("page") || "1", 10) || 1);
   const limit = Math.min(60, Math.max(1, parseInt(p.get("limit") || "24", 10) || 24));

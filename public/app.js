@@ -147,10 +147,8 @@ function externalLinks(isbn, title) {
   const isRealIsbn = /^(?:97[89]\d{10}|\d{9}[\dX])$/i.test(isbn || "");
   const q = encodeURIComponent(isRealIsbn ? isbn : title);
   return {
-    books: `https://search.books.com.tw/search/query/key/${q}`,
-    nbinet: isRealIsbn
-      ? `https://nbinet3.ncl.edu.tw/search~S10*cht/?searchtype=i&searcharg=${encodeURIComponent(isbn)}`
-      : `https://nbinet3.ncl.edu.tw/search~S10*cht/?searchtype=t&searcharg=${encodeURIComponent(title)}`,
+    books: `https://search.books.com.tw/search/query/key/${q}/cat/all`,
+    nbinet: `https://nbinet.primo.exlibrisgroup.com/nde/search?query=any,contains,${q}&vid=886NCL_NBINET:NBINET&lang=zh-tw`,
     tpml: isRealIsbn
       ? `https://book.tpml.edu.tw/search?searchField=ISBN&searchInput=${encodeURIComponent(isbn)}`
       : `https://book.tpml.edu.tw/search?searchField=FullText&searchInput=${encodeURIComponent(title)}`,
@@ -496,6 +494,25 @@ async function runBackgroundEnrich(queue, renderToken) {
   await Promise.all([worker(), worker()]);
 }
 
+function detectCoverSource(url) {
+  if (!url) return "本站虛擬書封";
+  if (url.includes("book.moc.gov.tw")) return "文化部中小學生讀物選介";
+  if (url.includes("openbook.org.tw")) return "Openbook 閱讀誌";
+  if (url.includes("books.google.com") || url.includes("googleusercontent.com")) return "Google Books API";
+  if (url.includes("openlibrary.org")) return "Open Library Covers";
+  return "外部開放來源";
+}
+
+function formatDataSource(src) {
+  const map = {
+    NCL: "國家圖書館 ISBN 開放資料",
+    MOC: "文化部中小學生讀物選介",
+    "NCL+MOC": "國家圖書館 ISBN ＋ 文化部讀物選介",
+    Openbook: "Openbook 好書獎",
+  };
+  return map[src] || src || "國家圖書館 ISBN 開放資料";
+}
+
 function openModal(book, cardEl) {
   const badges = [];
   if (book.award_tag) badges.push(`<span class="badge badge-award">🏅 ${escHtml(book.award_tag)}</span>`);
@@ -519,6 +536,8 @@ function openModal(book, cardEl) {
     <div><strong>分級／形式：</strong>${escHtml(book.rating)} / ${escHtml(book.media_type)}</div>
     ${book.moc_ages ? `<div><strong>文化部細分年齡：</strong>${escHtml(book.moc_ages)}</div>` : ""}
     ${book.subject ? `<div><strong>主題類別：</strong>${escHtml(book.subject)}</div>` : ""}
+    <div><strong>書目來源：</strong>${escHtml(formatDataSource(book.source))}${book.award_tag ? ` / ${escHtml(book.award_tag)}` : ""}</div>
+    <div><strong>封面來源：</strong><span id="modalCoverSource">${escHtml(detectCoverSource(book.cover_url))}</span></div>
   `;
 
   if (book.summary) {
@@ -561,6 +580,8 @@ function openModal(book, cardEl) {
       if (data && (data.cover_url || data.summary)) {
         els.modalCoverWrap.innerHTML = buildCoverHtml(book);
         attachCoverFallback(els.modalCoverWrap, book);
+        const cs = document.getElementById("modalCoverSource");
+        if (cs) cs.textContent = detectCoverSource(book.cover_url);
         if (book.summary) {
           els.modalSummaryWrap.hidden = false;
           els.modalSummary.textContent = book.summary;
