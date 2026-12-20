@@ -4,7 +4,7 @@ const state = {
   category: "",
   media_type: "",
   year: "",
-  sort: "date_desc",
+  sort: "moc_first",
   safe: true,
   hide_exam: true,
   moc_only: false,
@@ -33,12 +33,28 @@ const els = {
   modal: document.getElementById("detailModal"),
   closeModalBtn: document.getElementById("closeModalBtn"),
   modalBadges: document.getElementById("modalBadges"),
+  modalCoverWrap: document.getElementById("modalCoverWrap"),
   modalTitle: document.getElementById("modalTitle"),
   modalMeta: document.getElementById("modalMeta"),
   modalSummaryWrap: document.getElementById("modalSummaryWrap"),
   modalSummary: document.getElementById("modalSummary"),
+  modalEnrichHint: document.getElementById("modalEnrichHint"),
   modalKeywordsWrap: document.getElementById("modalKeywordsWrap"),
   modalLinks: document.getElementById("modalLinks"),
+};
+
+const COVER_THEMES = {
+  "漫畫書": ["#ea580c", "#9a3412"],
+  "兒童讀物": ["#059669", "#065f46"],
+  "小說": ["#4f46e5", "#312e81"],
+  "文學": ["#7c3aed", "#4c1d95"],
+  "自然科普": ["#0284c7", "#075985"],
+  "人文史地": ["#b45309", "#78350f"],
+  "心理勵志": ["#db2777", "#831843"],
+  "社會科學": ["#0f766e", "#134e4a"],
+  "藝術": ["#c026d3", "#701a75"],
+  "商業理財": ["#1d4ed8", "#1e3a8a"],
+  "生活風格": ["#65a30d", "#3f6212"],
 };
 
 function escHtml(str) {
@@ -54,6 +70,49 @@ function getAgeBadgeClass(age) {
   if (age.includes("嬰幼兒") || age.includes("幼兒") || age.includes("兒童")) return "badge-age-kid";
   if (age.includes("青少年")) return "badge-age-teen";
   return "badge-age-adult";
+}
+
+function getCoverColors(book) {
+  if (COVER_THEMES[book.category]) return COVER_THEMES[book.category];
+  const palettes = Object.values(COVER_THEMES);
+  let hash = 0;
+  const s = book.isbn || book.title || "";
+  for (let i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) >>> 0;
+  return palettes[hash % palettes.length];
+}
+
+function buildCoverHtml(book) {
+  const [c1, c2] = getCoverColors(book);
+  const virtualHtml = `
+    <div class="virtual-cover" style="--vc-a:${c1};--vc-b:${c2}">
+      <div class="vc-cat">${escHtml(book.category || book.subject || "圖書")}</div>
+      <div class="vc-title">${escHtml(book.title)}</div>
+      <div class="vc-pub">${escHtml(book.publisher || "")}</div>
+    </div>
+  `;
+  if (book.cover_url) {
+    return `
+      <div class="book-cover" data-isbn="${escHtml(book.isbn)}">
+        <img src="${escHtml(book.cover_url)}" alt="${escHtml(book.title)}" loading="lazy" referrerpolicy="no-referrer" />
+      </div>
+    `;
+  }
+  return `<div class="book-cover" data-isbn="${escHtml(book.isbn)}">${virtualHtml}</div>`;
+}
+
+function attachCoverFallback(container, book) {
+  const img = container.querySelector(".book-cover img");
+  if (!img) return;
+  img.addEventListener("error", () => {
+    const [c1, c2] = getCoverColors(book);
+    img.parentElement.innerHTML = `
+      <div class="virtual-cover" style="--vc-a:${c1};--vc-b:${c2}">
+        <div class="vc-cat">${escHtml(book.category || book.subject || "圖書")}</div>
+        <div class="vc-title">${escHtml(book.title)}</div>
+        <div class="vc-pub">${escHtml(book.publisher || "")}</div>
+      </div>
+    `;
+  });
 }
 
 function externalLinks(isbn, title) {
@@ -89,7 +148,7 @@ function applyPreset(name) {
   state.category = "";
   state.media_type = "";
   state.year = "";
-  state.sort = "date_desc";
+  state.sort = "moc_first";
   state.safe = true;
   state.hide_exam = true;
   state.moc_only = false;
@@ -133,7 +192,6 @@ async function loadStats() {
     const mocStr = Number(data.moc_count || 0).toLocaleString("zh-TW");
     els.statsPill.textContent = `收錄 ${totalStr} 本台灣圖書｜含 ${mocStr} 本文化部評選好書`;
 
-    // Populate categories
     const catFrag = document.createDocumentFragment();
     (data.categories || []).forEach((c) => {
       const opt = document.createElement("option");
@@ -143,7 +201,6 @@ async function loadStats() {
     });
     els.categorySelect.appendChild(catFrag);
 
-    // Populate years
     const yearFrag = document.createDocumentFragment();
     (data.years || []).forEach((y) => {
       const opt = document.createElement("option");
@@ -152,7 +209,7 @@ async function loadStats() {
       yearFrag.appendChild(opt);
     });
     els.yearSelect.appendChild(yearFrag);
-  } catch (err) {
+  } catch {
     els.statsPill.textContent = "無法載入統計資料";
   }
 }
@@ -176,7 +233,33 @@ function renderPager(container, page, totalPages) {
   });
 }
 
-function openModal(book) {
+async function enrichBookOnDemand(book, cardEl) {
+  if (!book || book.enriched_at || (book.cover_url && book.summary)) return null;
+  try {
+    const res = await fetch(`/api/enrich?isbn=${encodeURIComponent(book.isbn)}`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    book.enriched_at = "done";
+    if (data.cover_url && !book.cover_url) {
+      book.cover_url = data.cover_url;
+      if (cardEl) {
+        const cov = cardEl.querySelector(".book-cover");
+        if (cov) {
+          cov.innerHTML = `<img src="${escHtml(book.cover_url)}" alt="${escHtml(book.title)}" referrerpolicy="no-referrer" />`;
+          attachCoverFallback(cardEl, book);
+        }
+      }
+    }
+    if (data.summary && !book.summary) {
+      book.summary = data.summary;
+    }
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+function openModal(book, cardEl) {
   const badges = [];
   if (book.is_moc_star) badges.push(`<span class="badge badge-moc">⭐ 文化部精選之星 (${escHtml(book.moc_edition)})</span>`);
   else if (book.is_moc) badges.push(`<span class="badge badge-moc">🌟 文化部讀物選介 (${escHtml(book.moc_edition)})</span>`);
@@ -184,6 +267,9 @@ function openModal(book) {
   if (book.category) badges.push(`<span class="badge badge-cat">${escHtml(book.category)}</span>`);
   if (book.media_type && book.media_type !== "圖書") badges.push(`<span class="badge badge-ebook">${escHtml(book.media_type)}</span>`);
   els.modalBadges.innerHTML = badges.join("");
+
+  els.modalCoverWrap.innerHTML = buildCoverHtml(book);
+  attachCoverFallback(els.modalCoverWrap, book);
 
   els.modalTitle.textContent = book.title;
   els.modalMeta.innerHTML = `
@@ -224,7 +310,28 @@ function openModal(book) {
     e.target.textContent = "✅ 已複製 ISBN";
   });
 
+  els.modalEnrichHint.hidden = true;
   els.modal.showModal();
+
+  // If missing cover or summary and not yet checked, query /api/enrich live
+  if (!book.enriched_at && (!book.cover_url || !book.summary)) {
+    els.modalEnrichHint.hidden = false;
+    els.modalEnrichHint.textContent = "正在嘗試從 Google Books 補抓封面與簡介…";
+    enrichBookOnDemand(book, cardEl).then((data) => {
+      if (!els.modal.open || els.modalTitle.textContent !== book.title) return;
+      if (data && (data.cover_url || data.summary)) {
+        els.modalCoverWrap.innerHTML = buildCoverHtml(book);
+        attachCoverFallback(els.modalCoverWrap, book);
+        if (book.summary) {
+          els.modalSummaryWrap.hidden = false;
+          els.modalSummary.textContent = book.summary;
+        }
+        els.modalEnrichHint.hidden = true;
+      } else {
+        els.modalEnrichHint.textContent = "開放圖書資料庫暫無此書封面／簡介，可點擊下方「博客來查詢」查看完整書訊。";
+      }
+    });
+  }
 }
 
 async function loadBooks() {
@@ -272,12 +379,17 @@ async function loadBooks() {
       if (book.media_type && book.media_type !== "圖書") badges.push(`<span class="badge badge-ebook">電子書</span>`);
 
       card.innerHTML = `
-        <div class="badges">${badges.join("")}</div>
-        <h3 class="book-title">${escHtml(book.title)}</h3>
-        <div class="book-meta">
-          <span>${escHtml(book.author || "作者未標示")}</span>
-          <span>${escHtml(book.publisher || "—")} · ${escHtml(book.pub_date || "—")}${book.price > 0 ? ` · NT$${book.price}` : ""}</span>
-          ${book.moc_ages ? `<span>📌 適讀：${escHtml(book.moc_ages)}</span>` : ""}
+        <div class="card-main">
+          ${buildCoverHtml(book)}
+          <div class="card-body">
+            <div class="badges">${badges.join("")}</div>
+            <h3 class="book-title">${escHtml(book.title)}</h3>
+            <div class="book-meta">
+              <span>${escHtml(book.author || "作者未標示")}</span>
+              <span>${escHtml(book.publisher || "—")} · ${escHtml(book.pub_date || "—")}${book.price > 0 ? ` · NT$${book.price}` : ""}</span>
+              ${book.moc_ages ? `<span>📌 適讀：${escHtml(book.moc_ages)}</span>` : ""}
+            </div>
+          </div>
         </div>
         ${book.summary ? `<div class="book-summary">${escHtml(book.summary)}</div>` : ""}
         <div class="card-actions">
@@ -288,8 +400,10 @@ async function loadBooks() {
         </div>
       `;
 
-      card.querySelector(".book-title").addEventListener("click", () => openModal(book));
-      card.querySelector(".detail-btn").addEventListener("click", () => openModal(book));
+      attachCoverFallback(card, book);
+      card.querySelector(".book-cover").addEventListener("click", () => openModal(book, card));
+      card.querySelector(".book-title").addEventListener("click", () => openModal(book, card));
+      card.querySelector(".detail-btn").addEventListener("click", () => openModal(book, card));
       frag.appendChild(card);
     });
 
@@ -300,7 +414,6 @@ async function loadBooks() {
   }
 }
 
-// Event listeners
 function onFilterChange() {
   state.q = els.qInput.value.trim();
   state.age = els.ageSelect.value;
@@ -336,5 +449,6 @@ els.modal.addEventListener("click", (e) => {
 });
 
 // Init
+syncControlsFromState();
 loadStats();
 loadBooks();

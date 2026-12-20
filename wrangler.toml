@@ -5,4 +5,4 @@ pages_build_output_dir = "public"
 [[d1_databases]]
 binding = "DB"
 database_name = "tw-book-finder-db"
-database_id = "YOUR_D1_DATABASE_ID"
+database_id = "ae192ac1-cb9a-47e2-b030-2abd6d7afc89"

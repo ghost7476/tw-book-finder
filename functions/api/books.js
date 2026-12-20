@@ -71,8 +71,10 @@ export async function onRequestGet({ request, env }) {
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
 
   let orderSql = "ORDER BY pub_date DESC, is_moc_star DESC, is_moc DESC, isbn DESC";
-  if (sort === "moc_first") {
-    orderSql = "ORDER BY is_moc_star DESC, is_moc DESC, pub_date DESC, isbn DESC";
+  if (sort === "rich_first") {
+    orderSql = "ORDER BY CASE WHEN cover_url != '' THEN 0 ELSE 1 END, is_moc_star DESC, is_moc DESC, pub_date DESC, isbn DESC";
+  } else if (sort === "moc_first") {
+    orderSql = "ORDER BY is_moc_star DESC, is_moc DESC, CASE WHEN cover_url != '' THEN 0 ELSE 1 END, pub_date DESC, isbn DESC";
   } else if (sort === "date_asc") {
     orderSql = "ORDER BY pub_date ASC, isbn ASC";
   } else if (sort === "price_asc") {
@@ -87,7 +89,8 @@ export async function onRequestGet({ request, env }) {
     const listStmt = env.DB.prepare(
       `SELECT isbn, title, author, publisher, pub_date, pub_year, age_group, rating,
               category, subject, media_type, price, keywords, summary,
-              is_moc, is_moc_star, moc_edition, moc_ages, source
+              is_moc, is_moc_star, moc_edition, moc_ages, source,
+              cover_url, enriched_at
        FROM books
        ${whereSql}
        ${orderSql}

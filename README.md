@@ -43,3 +43,11 @@ python scripts/dev_server.py
 3. 在 Cloudflare Pages 連結此 GitHub Repository：
    - Build output directory：`public`
    - Settings → Functions → D1 database bindings：新增 `DB` 綁定至 `tw-book-finder-db`
+
+## GitHub Actions 自動定時更新新書
+
+專案內建 [`.github/workflows/sync-books.yml`](.github/workflows/sync-books.yml)，每月 5 號與 20 號會自動抓取國圖最新兩個月的開放書目，並增量寫入 Cloudflare D1（保留既有封面與簡介）。
+
+啟用方式：在 GitHub Repository 的 **Settings → Secrets and variables → Actions** 新增以下 2 個 Secrets：
+- `CLOUDFLARE_API_TOKEN`（需具備 `Account > D1 > Edit` 權限）
+- `CLOUDFLARE_ACCOUNT_ID`（你的 Cloudflare Account ID）

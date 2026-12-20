@@ -143,8 +143,10 @@ class BookFinderHandler(SimpleHTTPRequestHandler):
         where_sql = f"WHERE {' AND '.join(where)}" if where else ""
 
         order_sql = "ORDER BY pub_date DESC, is_moc_star DESC, is_moc DESC, isbn DESC"
-        if sort == "moc_first":
-            order_sql = "ORDER BY is_moc_star DESC, is_moc DESC, pub_date DESC, isbn DESC"
+        if sort == "rich_first":
+            order_sql = "ORDER BY CASE WHEN cover_url != '' THEN 0 ELSE 1 END, is_moc_star DESC, is_moc DESC, pub_date DESC, isbn DESC"
+        elif sort == "moc_first":
+            order_sql = "ORDER BY is_moc_star DESC, is_moc DESC, CASE WHEN cover_url != '' THEN 0 ELSE 1 END, pub_date DESC, isbn DESC"
         elif sort == "date_asc":
             order_sql = "ORDER BY pub_date ASC, isbn ASC"
         elif sort == "price_asc":
@@ -156,7 +158,8 @@ class BookFinderHandler(SimpleHTTPRequestHandler):
             rows = conn.execute(
                 f"""SELECT isbn, title, author, publisher, pub_date, pub_year, age_group, rating,
                            category, subject, media_type, price, keywords, summary,
-                           is_moc, is_moc_star, moc_edition, moc_ages, source
+                           is_moc, is_moc_star, moc_edition, moc_ages, source,
+                           cover_url, enriched_at
                     FROM books
                     {where_sql}
                     {order_sql}

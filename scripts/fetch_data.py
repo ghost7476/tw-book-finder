@@ -348,7 +348,7 @@ def build_sqlite(all_books: dict[str, dict], months_loaded: list[str]):
     print(f"SQLite DB written to {DB_PATH} ({len(all_books):,} books, {DB_PATH.stat().st_size / 1024 / 1024:.2f} MB)")
 
 
-def export_d1_sql(all_books: dict[str, dict], chunk_size: int = 2000):
+def export_d1_sql(all_books: dict[str, dict], months_loaded: list[str] | None = None, chunk_size: int = 10000, batch_size: int = 50):
     out_dir = DATA_DIR / "d1_import"
     out_dir.mkdir(parents=True, exist_ok=True)
     for old in out_dir.glob("*.sql"):
@@ -365,18 +365,46 @@ def export_d1_sql(all_books: dict[str, dict], chunk_size: int = 2000):
         "price", "keywords", "summary", "is_moc", "is_moc_star",
         "moc_edition", "moc_ages", "source"
     ]
+    col_list = ",".join(cols)
     items = list(all_books.values())
     file_idx = 1
     for i in range(0, len(items), chunk_size):
         chunk = items[i:i + chunk_size]
         lines = []
-        for b in chunk:
-            vals = ",".join(esc(b[c]) for c in cols)
-            lines.append(f"INSERT OR REPLACE INTO books ({','.join(cols)}) VALUES ({vals});")
+        for j in range(0, len(chunk), batch_size):
+            batch = chunk[j:j + batch_size]
+            val_tuples = [
+                "(" + ",".join(esc(b[c]) for c in cols) + ")"
+                for b in batch
+            ]
+            lines.append(f"INSERT OR REPLACE INTO books ({col_list}) VALUES " + ",".join(val_tuples) + ";")
         p = out_dir / f"seed_{file_idx:03d}.sql"
         p.write_text("\n".join(lines), encoding="utf-8")
         file_idx += 1
-    print(f"Exported {file_idx - 1} D1 SQL chunks to {out_dir}")
+
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    ml = sorted(months_loaded or [])
+    meta_lines = [
+        f"INSERT OR REPLACE INTO meta (key, value) VALUES ('updated_at', {esc(now_str)});",
+        f"INSERT OR REPLACE INTO meta (key, value) VALUES ('total_books', {esc(str(len(items)))});",
+        f"INSERT OR REPLACE INTO meta (key, value) VALUES ('months_loaded', {esc(','.join(ml))});",
+        f"INSERT OR REPLACE INTO meta (key, value) VALUES ('latest_month', {esc(max(ml) if ml else '')});",
+    ]
+    (out_dir / "seed_999_meta.sql").write_text("\n".join(meta_lines), encoding="utf-8")
+    print(f"Exported {file_idx - 1} D1 SQL chunks + meta to {out_dir}")
+
+
+def export_from_sqlite():
+    if not DB_PATH.exists():
+        raise FileNotFoundError(f"{DB_PATH} does not exist")
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    rows = conn.execute("SELECT * FROM books").fetchall()
+    meta = dict(conn.execute("SELECT key, value FROM meta").fetchall())
+    conn.close()
+    all_books = {r["isbn"]: dict(r) for r in rows}
+    months = [m for m in meta.get("months_loaded", "").split(",") if m]
+    export_d1_sql(all_books, months)
 
 
 def main():
@@ -384,7 +412,12 @@ def main():
     parser.add_argument("--from-ym", default="202401", help="Earliest YYYYMM for NCL ISBN CSV (default: 202401)")
     parser.add_argument("--to-ym", default="202612", help="Latest YYYYMM for NCL ISBN CSV (default: 202612)")
     parser.add_argument("--export-sql", action="store_true", help="Also export chunked SQL files for Cloudflare D1")
+    parser.add_argument("--export-only", action="store_true", help="Export D1 SQL chunks directly from existing data/books.db")
     args = parser.parse_args()
+
+    if args.export_only:
+        export_from_sqlite()
+        return
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
@@ -448,7 +481,7 @@ def main():
     build_sqlite(all_books, months_loaded)
 
     if args.export_sql:
-        export_d1_sql(all_books)
+        export_d1_sql(all_books, months_loaded)
 
 
 if __name__ == "__main__":

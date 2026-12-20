@@ -233,7 +233,7 @@ body {
 /* Book Grid */
 .book-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
   gap: 16px;
 }
 
@@ -241,10 +241,10 @@ body {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 16px;
+  padding: 15px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   box-shadow: var(--shadow);
   transition: transform 0.15s ease, border-color 0.15s ease;
 }
@@ -256,6 +256,127 @@ body {
 
 .book-card.is-moc {
   border-top: 3px solid #d97706;
+}
+
+.card-main {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.card-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+/* Real & Virtual Book Covers */
+.book-cover {
+  width: 92px;
+  height: 132px;
+  flex-shrink: 0;
+  border-radius: 6px 8px 8px 6px;
+  overflow: hidden;
+  position: relative;
+  cursor: pointer;
+  box-shadow: 2px 3px 8px rgba(31, 41, 55, 0.14);
+  background: var(--surface-alt);
+}
+
+.book-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.virtual-cover {
+  width: 100%;
+  height: 100%;
+  padding: 10px 9px 9px 13px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #fff;
+  position: relative;
+  background: linear-gradient(145deg, var(--vc-a, #475569), var(--vc-b, #1e293b));
+}
+
+.virtual-cover::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  background: rgba(0, 0, 0, 0.22);
+  border-right: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.vc-cat {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  opacity: 0.85;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vc-title {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.vc-pub {
+  font-size: 10px;
+  opacity: 0.78;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.modal-hero {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  margin-bottom: 14px;
+}
+
+.modal-cover-wrap .book-cover {
+  width: 118px;
+  height: 168px;
+  cursor: default;
+}
+
+.modal-hero-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.modal-enrich-hint {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+
+@media (max-width: 560px) {
+  .modal-hero {
+    flex-direction: column;
+    align-items: center;
+  }
+  .modal-hero-info {
+    width: 100%;
+  }
 }
 
 .badges {

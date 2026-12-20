@@ -86,8 +86,9 @@
         <label class="field">
           <span>排序方式</span>
           <select id="sortSelect">
+            <option value="moc_first">精選與有封面優先</option>
+            <option value="rich_first">有封面圖優先</option>
             <option value="date_desc">最新出版優先</option>
-            <option value="moc_first">文化部精選優先</option>
             <option value="price_asc">定價由低到高</option>
             <option value="date_asc">較早出版優先</option>
           </select>
@@ -130,12 +131,18 @@
         <div id="modalBadges" class="badges"></div>
         <button id="closeModalBtn" class="icon-btn" aria-label="關閉">✕</button>
       </div>
-      <h2 id="modalTitle"></h2>
-      <div id="modalMeta" class="modal-meta"></div>
+      <div class="modal-hero">
+        <div id="modalCoverWrap" class="modal-cover-wrap"></div>
+        <div class="modal-hero-info">
+          <h2 id="modalTitle"></h2>
+          <div id="modalMeta" class="modal-meta"></div>
+        </div>
+      </div>
       <div id="modalSummaryWrap" class="modal-summary-wrap" hidden>
         <h3>書籍簡介／評選推薦</h3>
         <p id="modalSummary"></p>
       </div>
+      <div id="modalEnrichHint" class="modal-enrich-hint" hidden></div>
       <div id="modalKeywordsWrap" class="modal-keywords" hidden></div>
       <div id="modalLinks" class="modal-links"></div>
     </div>

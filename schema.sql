@@ -19,7 +19,9 @@ CREATE TABLE IF NOT EXISTS books (
     is_moc_star INTEGER DEFAULT 0,     -- 1 if 精選之星
     moc_edition TEXT DEFAULT '',       -- e.g. 第48次
     moc_ages TEXT DEFAULT '',          -- Fine-grained ages from MOC, e.g. 小學低年級、小學中年級
-    source TEXT DEFAULT 'NCL'          -- NCL / MOC / NCL+MOC
+    source TEXT DEFAULT 'NCL',         -- NCL / MOC / NCL+MOC
+    cover_url TEXT DEFAULT '',         -- Book cover image URL (MOC / Google Books)
+    enriched_at TEXT DEFAULT ''        -- Timestamp or 'checked' when external API was queried
 );
 
 CREATE INDEX IF NOT EXISTS idx_books_age ON books(age_group);
