@@ -473,6 +473,7 @@ body {
 .badge-age-adult { background: var(--surface-alt); color: var(--muted); }
 .badge-cat { background: var(--purple-soft); color: var(--purple-text); }
 .badge-moc { background: var(--amber-soft); color: var(--amber-text); }
+.badge-award { background: #ffe4e6; color: #9f1239; }
 .badge-ebook { background: #e0f2fe; color: #0369a1; }
 
 .book-title {

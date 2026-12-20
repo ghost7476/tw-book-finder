@@ -11,11 +11,14 @@ export async function onRequestGet({ request, env }) {
   const category = (p.get("category") || "").trim();
   const mediaType = (p.get("media_type") || "").trim();
   const year = parseInt(p.get("year") || "0", 10) || 0;
+  const yearFrom = parseInt(p.get("year_from") || "0", 10) || 0;
+  const yearTo = parseInt(p.get("year_to") || "0", 10) || 0;
   const safe = p.get("safe") !== "0"; // default hide 限制級
   const hideExam = p.get("hide_exam") !== "0"; // default hide 考試用書 / 教科書
   const mocOnly = p.get("moc_only") === "1";
   const mocStarOnly = p.get("moc_star") === "1";
   const hasCover = p.get("has_cover") === "1";
+  const award = (p.get("award") || "").trim();
   const sort = p.get("sort") || "date_desc";
   const page = Math.max(1, parseInt(p.get("page") || "1", 10) || 1);
   const limit = Math.min(60, Math.max(1, parseInt(p.get("limit") || "24", 10) || 24));
@@ -38,6 +41,10 @@ export async function onRequestGet({ request, env }) {
   }
   if (hasCover) {
     where.push("cover_url != ''");
+  }
+  if (award) {
+    where.push("award_tag LIKE ?");
+    binds.push(`%${award}%`);
   }
   if (age) {
     const ages = age.split(",").map((s) => s.trim()).filter(Boolean);
@@ -66,6 +73,15 @@ export async function onRequestGet({ request, env }) {
   if (year > 0) {
     where.push("pub_year = ?");
     binds.push(year);
+  } else {
+    if (yearFrom > 0) {
+      where.push("pub_year >= ?");
+      binds.push(yearFrom);
+    }
+    if (yearTo > 0) {
+      where.push("pub_year <= ?");
+      binds.push(yearTo);
+    }
   }
   if (topic) {
     const terms = topic.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 12);
@@ -111,7 +127,7 @@ export async function onRequestGet({ request, env }) {
       `SELECT isbn, title, author, publisher, pub_date, pub_year, age_group, rating,
               category, subject, media_type, price, keywords, summary,
               is_moc, is_moc_star, moc_edition, moc_ages, source,
-              cover_url, enriched_at
+              cover_url, enriched_at, award_tag, external_url
        FROM books
        ${whereSql}
        ${orderSql}

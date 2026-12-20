@@ -94,11 +94,14 @@ class BookFinderHandler(SimpleHTTPRequestHandler):
         category = param("category")
         media_type = param("media_type")
         year = int(param("year", "0") or 0)
+        year_from = int(param("year_from", "0") or 0)
+        year_to = int(param("year_to", "0") or 0)
         safe = param("safe", "1") != "0"
         hide_exam = param("hide_exam", "1") != "0"
         moc_only = param("moc_only", "0") == "1"
         moc_star = param("moc_star", "0") == "1"
         has_cover = param("has_cover", "0") == "1"
+        award = param("award")
         sort = param("sort", "date_desc")
         page = max(1, int(param("page", "1") or 1))
         limit = min(60, max(1, int(param("limit", "24") or 24)))
@@ -117,6 +120,9 @@ class BookFinderHandler(SimpleHTTPRequestHandler):
             where.append("is_moc_star = 1")
         if has_cover:
             where.append("cover_url != ''")
+        if award:
+            where.append("award_tag LIKE ?")
+            binds.append(f"%{award}%")
         if age:
             ages = [s.strip() for s in age.split(",") if s.strip()]
             if len(ages) == 1:
@@ -139,6 +145,13 @@ class BookFinderHandler(SimpleHTTPRequestHandler):
         if year > 0:
             where.append("pub_year = ?")
             binds.append(year)
+        else:
+            if year_from > 0:
+                where.append("pub_year >= ?")
+                binds.append(year_from)
+            if year_to > 0:
+                where.append("pub_year <= ?")
+                binds.append(year_to)
         if topic:
             terms = [s.strip() for s in topic.split(",") if s.strip()][:12]
             if terms:
@@ -174,7 +187,7 @@ class BookFinderHandler(SimpleHTTPRequestHandler):
                 f"""SELECT isbn, title, author, publisher, pub_date, pub_year, age_group, rating,
                            category, subject, media_type, price, keywords, summary,
                            is_moc, is_moc_star, moc_edition, moc_ages, source,
-                           cover_url, enriched_at
+                           cover_url, enriched_at, award_tag, external_url
                     FROM books
                     {where_sql}
                     {order_sql}

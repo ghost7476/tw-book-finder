@@ -7,12 +7,15 @@ const state = {
   category: "",
   media_type: "",
   year: "",
+  year_from: "",
+  year_to: "",
   sort: "moc_first",
   safe: true,
   hide_exam: true,
   moc_only: false,
   moc_star: false,
   has_cover: false,
+  award: "",
   page: 1,
   limit: 24,
   activePreset: "",
@@ -20,7 +23,7 @@ const state = {
 };
 
 const TOPIC_SYNONYMS = {
-  "武俠": ["武俠", "江湖", "功夫", "武林", "劍客", "大俠", "武術", "少林", "俠客", "拳法"],
+  "武俠": ["武俠", "江湖", "功夫", "武林", "劍客", "大俠", "武術", "少林", "俠客", "劍尊", "魔教", "修仙"],
   "推理": ["推理", "偵探", "懸疑", "密室", "破案", "謎團", "解謎", "福爾摩斯"],
   "恐龍": ["恐龍", "暴龍", "霸王龍", "動物", "昆蟲", "海洋生物", "野生動物"],
   "科普": ["科學", "科普", "實驗", "物理", "化學", "生物", "宇宙", "天文", "自然", "數學"],
@@ -136,12 +139,17 @@ function attachCoverFallback(container, book) {
 }
 
 function externalLinks(isbn, title) {
-  const q = encodeURIComponent(isbn || title);
+  const isRealIsbn = /^(?:97[89]\d{10}|\d{9}[\dX])$/i.test(isbn || "");
+  const q = encodeURIComponent(isRealIsbn ? isbn : title);
   return {
     books: `https://search.books.com.tw/search/query/key/${q}`,
-    nbinet: `https://nbinet3.ncl.edu.tw/search~S10*cht/?searchtype=i&searcharg=${encodeURIComponent(isbn)}`,
-    tpml: `https://book.tpml.edu.tw/search?searchField=ISBN&searchInput=${encodeURIComponent(isbn)}`,
-    google: `https://www.google.com/search?q=${encodeURIComponent((title || "") + " " + (isbn || ""))}`,
+    nbinet: isRealIsbn
+      ? `https://nbinet3.ncl.edu.tw/search~S10*cht/?searchtype=i&searcharg=${encodeURIComponent(isbn)}`
+      : `https://nbinet3.ncl.edu.tw/search~S10*cht/?searchtype=t&searcharg=${encodeURIComponent(title)}`,
+    tpml: isRealIsbn
+      ? `https://book.tpml.edu.tw/search?searchField=ISBN&searchInput=${encodeURIComponent(isbn)}`
+      : `https://book.tpml.edu.tw/search?searchField=FullText&searchInput=${encodeURIComponent(title)}`,
+    google: `https://www.google.com/search?q=${encodeURIComponent((title || "") + (isRealIsbn ? " " + isbn : ""))}`,
   };
 }
 
@@ -167,8 +175,34 @@ function syncControlsFromState() {
 
 function parseNaturalQuery(raw) {
   let text = (raw || "").trim();
-  const parsed = { age: "", category: "", media_type: "", topicKey: "", topicTerms: "", remainingQ: text, notes: [] };
+  const parsed = { age: "", category: "", media_type: "", year: "", year_from: "", year_to: "", topicKey: "", topicTerms: "", remainingQ: text, notes: [] };
   if (!text || /^[0-9Xx\-]{10,17}$/.test(text)) return parsed;
+
+  // 0. Detect year / year range (e.g. 2024-2026, 2025之後, 2025以前, 2025年, 2025)
+  const rangeMatch = text.match(/(20\d{2})\s*年?\s*(?:[-~～至到])\s*(20\d{2})\s*年?/);
+  if (rangeMatch) {
+    parsed.year_from = rangeMatch[1];
+    parsed.year_to = rangeMatch[2];
+    parsed.notes.push(`年份「${rangeMatch[1]}–${rangeMatch[2]} 年」`);
+    text = text.replace(rangeMatch[0], " ");
+  } else {
+    const afterMatch = text.match(/(20\d{2})\s*年?\s*(?:之後|以後|起|以上)/);
+    const beforeMatch = text.match(/(20\d{2})\s*年?\s*(?:之前|以前|以下)/);
+    const singleMatch = text.match(/(?:^|[^\d])(20[1-2]\d)\s*年?(?:$|[^\d])/);
+    if (afterMatch) {
+      parsed.year_from = afterMatch[1];
+      parsed.notes.push(`年份「${afterMatch[1]} 年以後」`);
+      text = text.replace(afterMatch[0], " ");
+    } else if (beforeMatch) {
+      parsed.year_to = beforeMatch[1];
+      parsed.notes.push(`年份「${beforeMatch[1]} 年以前」`);
+      text = text.replace(beforeMatch[0], " ");
+    } else if (singleMatch) {
+      parsed.year = singleMatch[1];
+      parsed.notes.push(`年份「${singleMatch[1]} 年」`);
+      text = text.replace(new RegExp(singleMatch[1] + "\\s*年?"), " ");
+    }
+  }
 
   // 1. Detect age intent
   const ageRules = [
@@ -296,12 +330,15 @@ function applyPreset(name) {
   state.category = "";
   state.media_type = "";
   state.year = "";
+  state.year_from = "";
+  state.year_to = "";
   state.sort = "moc_first";
   state.safe = true;
   state.hide_exam = true;
   state.moc_only = false;
   state.moc_star = false;
   state.has_cover = false;
+  state.award = "";
   state.activePreset = name === "reset" ? "" : name;
 
   if (name === "kid_comics") {
@@ -315,6 +352,13 @@ function applyPreset(name) {
     state.moc_only = true;
     state.moc_star = true;
     state.sort = "moc_first";
+  } else if (name === "openbook_all") {
+    state.award = "Openbook";
+    state.sort = "date_desc";
+  } else if (name === "openbook_kids") {
+    state.award = "Openbook";
+    state.age = "兒童(6-12歲),青少年";
+    state.sort = "date_desc";
   } else if (name === "toddler") {
     state.age = "幼兒(3-6歲)";
     state.sort = "moc_first";
@@ -328,7 +372,7 @@ function applyPreset(name) {
   }
 
   syncControlsFromState();
-  loadBooks();
+  loadBooks(true);
 }
 
 async function loadStats() {
@@ -351,6 +395,16 @@ async function loadStats() {
     els.categorySelect.appendChild(catFrag);
 
     const yearFrag = document.createDocumentFragment();
+    [
+      { val: "2026+", label: "2026 年以後" },
+      { val: "2025+", label: "2025 年以後" },
+      { val: "2024+", label: "2024 年以後" },
+    ].forEach((r) => {
+      const opt = document.createElement("option");
+      opt.value = r.val;
+      opt.textContent = r.label;
+      yearFrag.appendChild(opt);
+    });
     (data.years || []).forEach((y) => {
       const opt = document.createElement("option");
       opt.value = String(y.year);
@@ -439,6 +493,7 @@ async function runBackgroundEnrich(queue, renderToken) {
 
 function openModal(book, cardEl) {
   const badges = [];
+  if (book.award_tag) badges.push(`<span class="badge badge-award">🏅 ${escHtml(book.award_tag)}</span>`);
   if (book.is_moc_star) badges.push(`<span class="badge badge-moc">⭐ 文化部精選之星 (${escHtml(book.moc_edition)})</span>`);
   else if (book.is_moc) badges.push(`<span class="badge badge-moc">🌟 文化部讀物選介 (${escHtml(book.moc_edition)})</span>`);
   if (book.age_group) badges.push(`<span class="badge ${getAgeBadgeClass(book.age_group)}">${escHtml(book.age_group)}</span>`);
@@ -477,6 +532,7 @@ function openModal(book, cardEl) {
 
   const links = externalLinks(book.isbn, book.title);
   els.modalLinks.innerHTML = `
+    ${book.external_url ? `<a class="link-btn" href="${escHtml(book.external_url)}" target="_blank" rel="noopener">📰 閱讀評審完整書評</a>` : ""}
     <a class="link-btn" href="${links.books}" target="_blank" rel="noopener">🛒 博客來查詢</a>
     <a class="link-btn" href="${links.nbinet}" target="_blank" rel="noopener">🏛️ 全國圖書館館藏 (NBINet)</a>
     <a class="link-btn" href="${links.tpml}" target="_blank" rel="noopener">📖 臺北市立圖書館</a>
@@ -512,7 +568,7 @@ function openModal(book, cardEl) {
   }
 }
 
-async function loadBooks() {
+async function loadBooks(allowAutoRelax = false) {
   els.bookGrid.innerHTML = `<div class="empty-state">正在查詢書庫…</div>`;
 
   const params = new URLSearchParams();
@@ -521,13 +577,21 @@ async function loadBooks() {
   if (state.age) params.set("age", state.age);
   if (state.category) params.set("category", state.category);
   if (state.media_type) params.set("media_type", state.media_type);
-  if (state.year) params.set("year", state.year);
+  if (state.year && state.year.endsWith("+")) {
+    params.set("year_from", state.year.slice(0, -1));
+  } else if (state.year) {
+    params.set("year", state.year);
+  } else {
+    if (state.year_from) params.set("year_from", state.year_from);
+    if (state.year_to) params.set("year_to", state.year_to);
+  }
   params.set("sort", state.sort);
   params.set("safe", state.safe ? "1" : "0");
   params.set("hide_exam", state.hide_exam ? "1" : "0");
   if (state.moc_only) params.set("moc_only", "1");
   if (state.moc_star) params.set("moc_star", "1");
   if (state.has_cover) params.set("has_cover", "1");
+  if (state.award) params.set("award", state.award);
   params.set("page", String(state.page));
   params.set("limit", String(state.limit));
 
@@ -535,6 +599,29 @@ async function loadBooks() {
     const res = await fetch(`/api/books?${params.toString()}`);
     const data = await res.json();
     if (data.error) throw new Error(data.error);
+
+    // If user typed a specific search query and got 0 results due to stale filters, auto-relax and retry once
+    const hasRestrictiveFilters = Boolean(
+      state.age || state.category || state.media_type || state.year || state.moc_only || state.has_cover || state.topicTerms
+    );
+    if (allowAutoRelax && data.total === 0 && state.rawQuery && hasRestrictiveFilters) {
+      state.age = "";
+      state.category = "";
+      state.media_type = "";
+      state.year = "";
+      state.year_from = "";
+      state.year_to = "";
+      state.moc_only = false;
+      state.moc_star = false;
+      state.has_cover = false;
+      state.award = "";
+      state.topicKey = "";
+      state.topicTerms = "";
+      state.q = state.rawQuery;
+      state.parsedSummary = [`已自動放寬先前篩選條件，於全書庫搜尋「${state.rawQuery}」`];
+      syncControlsFromState();
+      return loadBooks(false);
+    }
 
     els.resultCount.innerHTML = `共找到 <strong>${Number(data.total).toLocaleString("zh-TW")}</strong> 本符合條件的圖書`;
     renderSmartBanner(data.total);
@@ -555,6 +642,7 @@ async function loadBooks() {
       const links = externalLinks(book.isbn, book.title);
 
       const badges = [];
+      if (book.award_tag) badges.push(`<span class="badge badge-award">🏅 ${escHtml(book.award_tag)}</span>`);
       if (book.is_moc_star) badges.push(`<span class="badge badge-moc">⭐ 精選之星</span>`);
       else if (book.is_moc) badges.push(`<span class="badge badge-moc">🌟 文化部推薦</span>`);
       if (book.age_group) badges.push(`<span class="badge ${getAgeBadgeClass(book.age_group)}">${escHtml(book.age_group)}</span>`);
@@ -616,6 +704,15 @@ function onSmartSearch() {
     if (parsed.age) state.age = parsed.age;
     if (parsed.category) state.category = parsed.category;
     if (parsed.media_type) state.media_type = parsed.media_type;
+    if (parsed.year) {
+      state.year = parsed.year;
+      state.year_from = "";
+      state.year_to = "";
+    } else if (parsed.year_from || parsed.year_to) {
+      state.year = parsed.year_from && !parsed.year_to ? `${parsed.year_from}+` : "";
+      state.year_from = parsed.year_from;
+      state.year_to = parsed.year_to;
+    }
     if (parsed.topicKey) {
       state.topicKey = parsed.topicKey;
       state.topicTerms = parsed.topicTerms;
@@ -628,7 +725,7 @@ function onSmartSearch() {
   }
 
   syncControlsFromState();
-  loadBooks();
+  loadBooks(true);
 }
 
 function onFilterChange() {
@@ -636,6 +733,8 @@ function onFilterChange() {
   state.category = els.categorySelect.value;
   state.media_type = els.mediaSelect.value;
   state.year = els.yearSelect.value;
+  state.year_from = "";
+  state.year_to = "";
   state.sort = els.sortSelect.value;
   state.safe = els.safeCheck.checked;
   state.hide_exam = els.hideExamCheck.checked;
@@ -646,7 +745,7 @@ function onFilterChange() {
   state.parsedSummary = [];
   state.page = 1;
   syncControlsFromState();
-  loadBooks();
+  loadBooks(false);
 }
 
 els.searchBtn.addEventListener("click", onSmartSearch);
