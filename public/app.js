@@ -143,16 +143,17 @@ function attachCoverFallback(container, book) {
   });
 }
 
-function externalLinks(isbn, title) {
+function externalLinks(isbn, title, publisher) {
   const isRealIsbn = /^(?:97[89]\d{10}|\d{9}[\dX])$/i.test(isbn || "");
   const q = encodeURIComponent(isRealIsbn ? isbn : title);
+  const googleQ = encodeURIComponent([title || "", publisher || ""].filter(Boolean).join(" "));
   return {
     books: `https://search.books.com.tw/search/query/key/${q}/cat/all`,
     nbinet: `https://nbinet.primo.exlibrisgroup.com/nde/search?query=any,contains,${q}&vid=886NCL_NBINET:NBINET&lang=zh-tw`,
     tpml: isRealIsbn
       ? `https://book.tpml.edu.tw/search?searchField=ISBN&searchInput=${encodeURIComponent(isbn)}`
       : `https://book.tpml.edu.tw/search?searchField=FullText&searchInput=${encodeURIComponent(title)}`,
-    google: `https://www.google.com/search?q=${encodeURIComponent((title || "") + (isRealIsbn ? " " + isbn : ""))}`,
+    google: `https://www.google.com/search?q=${googleQ}`,
   };
 }
 
@@ -554,7 +555,7 @@ function openModal(book, cardEl) {
     els.modalKeywordsWrap.hidden = true;
   }
 
-  const links = externalLinks(book.isbn, book.title);
+  const links = externalLinks(book.isbn, book.title, book.publisher);
   els.modalLinks.innerHTML = `
     ${book.external_url ? `<a class="link-btn" href="${escHtml(book.external_url)}" target="_blank" rel="noopener">📰 閱讀評審完整書評</a>` : ""}
     <a class="link-btn" href="${links.books}" target="_blank" rel="noopener">🛒 博客來查詢</a>
@@ -588,7 +589,7 @@ function openModal(book, cardEl) {
         }
         els.modalEnrichHint.hidden = true;
       } else {
-        els.modalEnrichHint.textContent = "開放圖書資料庫暫無此書封面／簡介，可點擊下方「博客來查詢」查看完整書訊。";
+        els.modalEnrichHint.textContent = "此書暫未收錄於 Google Books／Open Library 開放圖庫（台灣多數實體書封屬書商授權資源），可點擊下方「博客來查詢」或「全國圖書館」查看實體書封與完整書訊。";
       }
     });
   }
@@ -736,7 +737,7 @@ async function loadBooks(allowAutoRelax = false) {
     data.items.forEach((book) => {
       const card = document.createElement("article");
       card.className = `book-card${book.is_moc ? " is-moc" : ""}`;
-      const links = externalLinks(book.isbn, book.title);
+      const links = externalLinks(book.isbn, book.title, book.publisher);
 
       const badges = [];
       if (book.award_tag) badges.push(`<span class="badge badge-award">🏅 ${escHtml(book.award_tag)}</span>`);
@@ -764,6 +765,7 @@ async function loadBooks(allowAutoRelax = false) {
           <a class="link-btn" href="${links.books}" target="_blank" rel="noopener">博客來</a>
           <a class="link-btn" href="${links.nbinet}" target="_blank" rel="noopener">全國圖書館</a>
           <a class="link-btn" href="${links.tpml}" target="_blank" rel="noopener">北市圖</a>
+          <a class="link-btn" href="${links.google}" target="_blank" rel="noopener">Google</a>
           <button class="link-btn detail-btn">詳情</button>
         </div>
       `;
