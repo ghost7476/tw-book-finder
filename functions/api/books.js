@@ -142,20 +142,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
     !year && !yearFrom && !yearTo && !mocOnly && !mocStarOnly && !hasCover && !publishedOnly && !award;
 
   try {
-    let total = 0;
-    if (!noCount) {
-      if (isDefaultUnfiltered) {
-        const metaRow = await env.DB.prepare("SELECT value FROM meta WHERE key = 'default_total'").first();
-        total = metaRow ? parseInt(metaRow.value, 10) || 0 : 0;
-      }
-      if (!total) {
-        const countRes = await env.DB.prepare(`SELECT COUNT(*) AS total FROM books ${whereSql}`)
-          .bind(...binds)
-          .first();
-        total = countRes ? countRes.total : 0;
-      }
-    }
-
+    // Use LIMIT + 1 pagination (zero COUNT(*) scans! Reads only ~25 rows even with 1M books)
     const { results } = await env.DB.prepare(
       `SELECT isbn, title, author, publisher, pub_date, pub_year, age_group, rating,
               category, subject, media_type, price, keywords, summary,
@@ -166,20 +153,33 @@ export async function onRequestGet({ request, env, waitUntil }) {
        ${orderSql}
        LIMIT ? OFFSET ?`
     )
-      .bind(...binds, limit, offset)
+      .bind(...binds, limit + 1, offset)
       .all();
+
+    const rows = results || [];
+    const hasNext = rows.length > limit;
+    const items = hasNext ? rows.slice(0, limit) : rows;
+
+    let total = null;
+    if (isDefaultUnfiltered && !noCount) {
+      const metaRow = await env.DB.prepare("SELECT value FROM meta WHERE key = 'default_total'").first();
+      if (metaRow) total = parseInt(metaRow.value, 10) || null;
+    } else if (!hasNext) {
+      total = offset + items.length;
+    }
 
     const resp = Response.json(
       {
-        total: noCount ? (results || []).length : total,
+        total,
+        has_next: hasNext,
         page,
         limit,
-        total_pages: noCount ? 1 : Math.ceil(total / limit),
-        items: results || [],
+        total_pages: total !== null ? Math.ceil(total / limit) : null,
+        items,
       },
       {
         headers: {
-          "Cache-Control": "public, max-age=180, s-maxage=600",
+          "Cache-Control": "public, max-age=3600, s-maxage=86400",
         },
       }
     );

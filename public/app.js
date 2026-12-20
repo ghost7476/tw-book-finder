@@ -417,15 +417,19 @@ async function loadStats() {
   }
 }
 
-function renderPager(container, page, totalPages) {
-  if (totalPages <= 1) {
+function renderPager(container, page, totalPages, hasNext) {
+  const canNext = typeof hasNext === "boolean" ? hasNext : (totalPages ? page < totalPages : false);
+  if (page <= 1 && !canNext) {
     container.innerHTML = "";
     return;
   }
+  const pageLabel = totalPages
+    ? `第 ${page} / ${totalPages.toLocaleString("zh-TW")} 頁`
+    : `第 ${page} 頁`;
   container.innerHTML = `
     <button class="page-btn" data-dir="prev" ${page <= 1 ? "disabled" : ""}>← 上一頁</button>
-    <span class="page-info">第 ${page} / ${totalPages.toLocaleString("zh-TW")} 頁</span>
-    <button class="page-btn" data-dir="next" ${page >= totalPages ? "disabled" : ""}>下一頁 →</button>
+    <span class="page-info">${pageLabel}</span>
+    <button class="page-btn" data-dir="next" ${!canNext ? "disabled" : ""}>下一頁 →</button>
   `;
   container.querySelectorAll(".page-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -703,9 +707,10 @@ async function loadBooks(allowAutoRelax = false) {
 
     // If user typed a specific search query and got 0 results due to stale filters, auto-relax and retry once
     const hasRestrictiveFilters = Boolean(
-      state.age || state.category || state.media_type || state.year || state.moc_only || state.has_cover || state.topicTerms
+      state.age || state.category || state.media_type || state.year || state.moc_only || state.has_cover || state.topicTerms || state.award
     );
-    if (allowAutoRelax && data.total === 0 && state.rawQuery && hasRestrictiveFilters) {
+    const itemCount = (data.items || []).length;
+    if (allowAutoRelax && itemCount === 0 && state.rawQuery && hasRestrictiveFilters) {
       state.age = "";
       state.category = "";
       state.media_type = "";
@@ -724,10 +729,16 @@ async function loadBooks(allowAutoRelax = false) {
       return loadBooks(false);
     }
 
-    els.resultCount.innerHTML = `共找到 <strong>${Number(data.total).toLocaleString("zh-TW")}</strong> 本符合條件的圖書`;
-    renderSmartBanner(data.total);
-    renderPager(els.topPager, data.page, data.total_pages);
-    renderPager(els.bottomPager, data.page, data.total_pages);
+    const effectiveCount = data.total !== null && data.total !== undefined ? data.total : (data.has_next ? 99 : itemCount);
+    if (data.total !== null && data.total !== undefined) {
+      els.resultCount.innerHTML = `共找到 <strong>${Number(data.total).toLocaleString("zh-TW")}</strong> 本符合條件的圖書`;
+    } else {
+      const shownEnd = (data.page - 1) * data.limit + itemCount;
+      els.resultCount.innerHTML = `目前顯示第 <strong>${(data.page - 1) * data.limit + 1}–${shownEnd}</strong> 本（還有更多，請按下一頁瀏覽）`;
+    }
+    renderSmartBanner(effectiveCount);
+    renderPager(els.topPager, data.page, data.total_pages, data.has_next);
+    renderPager(els.bottomPager, data.page, data.total_pages, data.has_next);
 
     if (!data.items || data.items.length === 0) {
       els.bookGrid.innerHTML = `<div class="empty-state">找不到符合條件的書籍，試著放寬篩選條件或換個關鍵字吧！</div>`;

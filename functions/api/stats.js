@@ -47,7 +47,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
 
     const resp = Response.json(payload, {
       headers: {
-        "Cache-Control": "public, max-age=600, s-maxage=1800",
+        "Cache-Control": "public, max-age=3600, s-maxage=86400",
       },
     });
     if (waitUntil) waitUntil(cache.put(cacheKey, resp.clone()));
