@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>台灣圖書分齡探索站｜依年齡、分類與安全分級找好書</title>
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/styles.css?v=3" />
 </head>
 <body>
   <header class="hero">
@@ -134,6 +134,31 @@
     <!-- Smart Search Banner -->
     <div id="smartBanner" class="smart-banner" hidden></div>
 
+    <!-- Homepage Featured Shelves (shown on default landing state) -->
+    <section id="homeShelves" class="home-shelves">
+      <div class="shelf-block">
+        <div class="shelf-header">
+          <div>
+            <h2>🏆 最新得獎與專家推薦</h2>
+            <p class="shelf-sub">2026 Openbook 好書獎 × 文化部精選之星（皆附真實封面與專家推薦語）</p>
+          </div>
+          <button class="shelf-more-btn" id="moreRecommendedBtn">看全部推薦 →</button>
+        </div>
+        <div id="recommendedShelf" class="shelf-row">載入推薦書單中…</div>
+      </div>
+
+      <div class="shelf-block">
+        <div class="shelf-header">
+          <div>
+            <h2>🆕 最新出版實體新書</h2>
+            <p class="shelf-sub">國家圖書館最新 ISBN 實體新書（已自動過濾限制級與考試用書）</p>
+          </div>
+          <button class="shelf-more-btn" id="moreLatestBtn">看全部最新出版 →</button>
+        </div>
+        <div id="latestShelf" class="shelf-row">載入最新出版中…</div>
+      </div>
+    </section>
+
     <!-- Results Header -->
     <div class="results-bar">
       <div id="resultCount" class="result-count">載入中…</div>
@@ -177,6 +202,6 @@
     </div>
   </footer>
 
-  <script src="/app.js"></script>
+  <script src="/app.js?v=3"></script>
 </body>
 </html>

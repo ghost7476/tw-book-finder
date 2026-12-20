@@ -49,6 +49,11 @@ const els = {
   mocOnlyCheck: document.getElementById("mocOnlyCheck"),
   hasCoverCheck: document.getElementById("hasCoverCheck"),
   smartBanner: document.getElementById("smartBanner"),
+  homeShelves: document.getElementById("homeShelves"),
+  recommendedShelf: document.getElementById("recommendedShelf"),
+  latestShelf: document.getElementById("latestShelf"),
+  moreRecommendedBtn: document.getElementById("moreRecommendedBtn"),
+  moreLatestBtn: document.getElementById("moreLatestBtn"),
   resultCount: document.getElementById("resultCount"),
   bookGrid: document.getElementById("bookGrid"),
   topPager: document.getElementById("topPager"),
@@ -568,7 +573,78 @@ function openModal(book, cardEl) {
   }
 }
 
+function isDefaultLanding() {
+  return (
+    !state.q &&
+    !state.rawQuery &&
+    !state.topicTerms &&
+    !state.age &&
+    !state.category &&
+    !state.media_type &&
+    !state.year &&
+    !state.year_from &&
+    !state.year_to &&
+    !state.moc_only &&
+    !state.moc_star &&
+    !state.has_cover &&
+    !state.award &&
+    state.page === 1
+  );
+}
+
+function renderShelfRow(container, books, autoEnrich = false) {
+  if (!books || !books.length) {
+    container.innerHTML = `<span class="shelf-sub">暫無資料</span>`;
+    return;
+  }
+  const frag = document.createDocumentFragment();
+  const q = [];
+  books.forEach((book) => {
+    const el = document.createElement("div");
+    el.className = "shelf-card";
+    const tag = book.award_tag
+      ? `🏅 ${book.award_tag}`
+      : book.is_moc_star
+      ? "⭐ 文化部精選之星"
+      : book.category || book.age_group || "";
+    el.innerHTML = `
+      ${buildCoverHtml(book)}
+      <div class="shelf-card-title">${escHtml(book.title)}</div>
+      <div class="shelf-card-meta">${escHtml(tag)} · ${escHtml(book.pub_date || "")}</div>
+    `;
+    attachCoverFallback(el, book);
+    el.addEventListener("click", () => openModal(book, el));
+    if (autoEnrich && !book.enriched_at && !book.cover_url) {
+      q.push({ book, card: el });
+    }
+    frag.appendChild(el);
+  });
+  container.innerHTML = "";
+  container.appendChild(frag);
+  if (q.length > 0 && !autoEnrichPaused) {
+    runBackgroundEnrich(q, currentRenderToken);
+  }
+}
+
+async function loadHomeShelves() {
+  try {
+    const [obRes, mocRes, latestRes] = await Promise.all([
+      fetch("/api/books?award=Openbook&sort=date_desc&limit=5").then((r) => r.json()),
+      fetch("/api/books?moc_star=1&has_cover=1&sort=date_desc&limit=5").then((r) => r.json()),
+      fetch("/api/books?media_type=%E5%9C%96%E6%9B%B8&safe=1&hide_exam=1&sort=date_desc&limit=10").then((r) => r.json()),
+    ]);
+    const rec = [...(obRes.items || []), ...(mocRes.items || [])];
+    renderShelfRow(els.recommendedShelf, rec, false);
+    renderShelfRow(els.latestShelf, latestRes.items || [], true);
+  } catch {
+    els.homeShelves.hidden = true;
+  }
+}
+
 async function loadBooks(allowAutoRelax = false) {
+  if (els.homeShelves) {
+    els.homeShelves.hidden = !isDefaultLanding();
+  }
   els.bookGrid.innerHTML = `<div class="empty-state">正在查詢書庫…</div>`;
 
   const params = new URLSearchParams();
@@ -782,7 +858,21 @@ els.modal.addEventListener("click", (e) => {
   if (e.target === els.modal) els.modal.close();
 });
 
+if (els.moreRecommendedBtn) {
+  els.moreRecommendedBtn.addEventListener("click", () => applyPreset("openbook_all"));
+}
+if (els.moreLatestBtn) {
+  els.moreLatestBtn.addEventListener("click", () => {
+    applyPreset("reset");
+    state.media_type = "圖書";
+    state.sort = "date_desc";
+    syncControlsFromState();
+    loadBooks(false);
+  });
+}
+
 // Init
 syncControlsFromState();
 loadStats();
+loadHomeShelves();
 loadBooks();
