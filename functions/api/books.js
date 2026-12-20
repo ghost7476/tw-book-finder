@@ -7,12 +7,18 @@ const UNSAFE_KEYWORDS = [
   "色誘", "女體", "侵犯", "禁斷", "愛液", "肉體", "H漫"
 ];
 
+const EXAM_TITLE_KEYWORDS = [
+  "歷屆題庫", "試題解析", "模擬試題", "考前猜題", "專業能力測驗",
+  "速成總整理", "上榜筆記", "講義", "測驗題庫", "導入結案報告"
+];
+
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const p = url.searchParams;
 
   const q = (p.get("q") || "").trim();
   const topic = (p.get("topic") || "").trim();
+  const topicFiction = p.get("topic_fiction") === "1";
   const age = (p.get("age") || "").trim();
   const category = (p.get("category") || "").trim();
   const mediaType = (p.get("media_type") || "").trim();
@@ -48,6 +54,11 @@ export async function onRequestGet({ request, env }) {
     where.push("category NOT IN ('考試用書', '教科書', '參考書')");
     if (!age.includes("成人(學術)")) {
       where.push("age_group != '成人(學術)'");
+    }
+    const examChecks = EXAM_TITLE_KEYWORDS.map(() => "title NOT LIKE ?");
+    where.push(`(${examChecks.join(" AND ")})`);
+    for (const kw of EXAM_TITLE_KEYWORDS) {
+      binds.push(`%${kw}%`);
     }
   }
   if (mocOnly) {
@@ -110,10 +121,13 @@ export async function onRequestGet({ request, env }) {
       const orParts = [];
       for (const t of terms) {
         const like = `%${t}%`;
-        orParts.push("(title LIKE ? OR keywords LIKE ? OR summary LIKE ? OR subject LIKE ?)");
-        binds.push(like, like, like, like);
+        orParts.push("(title LIKE ? OR keywords LIKE ? OR summary LIKE ?)");
+        binds.push(like, like, like);
       }
       where.push(`(${orParts.join(" OR ")})`);
+    }
+    if (topicFiction && !category) {
+      where.push("(category IN ('漫畫書', '小說', '文學', '兒童讀物', '') OR category IS NULL)");
     }
   }
   if (q) {

@@ -23,17 +23,19 @@ const state = {
 };
 
 const TOPIC_SYNONYMS = {
-  "武俠": ["武俠", "江湖", "功夫", "武林", "劍客", "大俠", "武術", "少林", "俠客", "劍尊", "魔教", "修仙"],
-  "推理": ["推理", "偵探", "懸疑", "密室", "破案", "謎團", "解謎", "福爾摩斯"],
-  "恐龍": ["恐龍", "暴龍", "霸王龍", "動物", "昆蟲", "海洋生物", "野生動物"],
-  "科普": ["科學", "科普", "實驗", "物理", "化學", "生物", "宇宙", "天文", "自然", "數學"],
-  "歷史": ["歷史", "成語", "三國", "戰國", "朝代", "台灣史", "臺灣史", "世界史", "古文明"],
-  "奇幻": ["奇幻", "魔法", "冒險", "勇者", "精靈", "巫師", "異世界", "穿越"],
-  "幽默": ["幽默", "爆笑", "搞笑", "笑話", "日常", "逗趣", "趣味"],
-  "運動": ["運動", "棒球", "籃球", "足球", "排球", "網球", "羽球", "跑步", "競技"],
-  "理財": ["理財", "金錢", "存錢", "投資", "經濟", "財商", "零用錢"],
-  "料理": ["料理", "美食", "烘焙", "甜點", "食譜", "烹飪", "做菜"],
+  "武俠": ["武俠", "武林", "大俠", "俠客", "劍尊", "魔教", "少林", "劍法", "刀法", "門派", "江湖游俠", "闖江湖", "北劍江湖"],
+  "推理": ["推理", "偵探", "懸疑", "密室", "破案", "福爾摩斯", "名偵探"],
+  "恐龍": ["恐龍", "暴龍", "霸王龍", "三角龍", "翼龍", "侏羅紀", "白堊紀"],
+  "科普": ["科普", "科學實驗", "科學漫畫", "科學遊戲", "物理", "化學", "天文", "宇宙", "自然觀察", "昆蟲", "生態"],
+  "歷史": ["歷史", "三國", "戰國", "朝代", "台灣史", "臺灣史", "世界史", "古文明"],
+  "奇幻": ["奇幻", "魔法", "勇者", "精靈", "巫師", "異世界", "魔導"],
+  "幽默": ["幽默", "爆笑", "搞笑", "笑話", "逗趣"],
+  "運動": ["棒球", "籃球", "足球", "排球", "網球", "羽球", "田徑", "泳隊"],
+  "理財": ["理財", "存錢", "財商", "零用錢", "股票", "ETF", "基金", "被動收入"],
+  "料理": ["料理", "美食", "烘焙", "甜點", "食譜", "烹飪"],
 };
+
+const FICTION_TOPICS = new Set(["武俠", "推理", "奇幻"]);
 
 const els = {
   statsPill: document.getElementById("statsPill"),
@@ -399,22 +401,28 @@ async function loadStats() {
     els.categorySelect.appendChild(catFrag);
 
     const yearFrag = document.createDocumentFragment();
-    [
-      { val: "2026+", label: "2026 年以後" },
-      { val: "2025+", label: "2025 年以後" },
-      { val: "2024+", label: "2024 年以後" },
-    ].forEach((r) => {
+    const yearsList = data.years || [];
+
+    const grpSince = document.createElement("optgroup");
+    grpSince.label = "某年以後（含當年）";
+    yearsList.forEach((y) => {
       const opt = document.createElement("option");
-      opt.value = r.val;
-      opt.textContent = r.label;
-      yearFrag.appendChild(opt);
+      opt.value = `${y.year}+`;
+      opt.textContent = `${y.year} 年以後（含當年）`;
+      grpSince.appendChild(opt);
     });
-    (data.years || []).forEach((y) => {
+    yearFrag.appendChild(grpSince);
+
+    const grpExact = document.createElement("optgroup");
+    grpExact.label = "僅限當年";
+    yearsList.forEach((y) => {
       const opt = document.createElement("option");
       opt.value = String(y.year);
       opt.textContent = `${y.year} 年 (${Number(y.count).toLocaleString("zh-TW")})`;
-      yearFrag.appendChild(opt);
+      grpExact.appendChild(opt);
     });
+    yearFrag.appendChild(grpExact);
+
     els.yearSelect.appendChild(yearFrag);
   } catch {
     els.statsPill.textContent = "無法載入統計資料";
@@ -671,7 +679,12 @@ async function loadBooks(allowAutoRelax = false) {
 
   const params = new URLSearchParams();
   if (state.q) params.set("q", state.q);
-  if (state.topicTerms) params.set("topic", state.topicTerms);
+  if (state.topicTerms) {
+    params.set("topic", state.topicTerms);
+    if (FICTION_TOPICS.has(state.topicKey)) {
+      params.set("topic_fiction", "1");
+    }
+  }
   if (state.age) params.set("age", state.age);
   if (state.category) params.set("category", state.category);
   if (state.media_type) params.set("media_type", state.media_type);
