@@ -1,6 +1,12 @@
 // Cloudflare Pages Function: GET /api/books
 // Queries Cloudflare D1 database (binding: env.DB)
 
+const UNSAFE_KEYWORDS = [
+  "床上功夫", "情色", "色色", "淫", "調教", "魅魔", "發情",
+  "肉慾", "春藥", "催眠", "癡漢", "18禁", "後宮", "榨乾",
+  "色誘", "女體", "侵犯", "禁斷", "愛液", "肉體", "H漫"
+];
+
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const p = url.searchParams;
@@ -18,7 +24,9 @@ export async function onRequestGet({ request, env }) {
   const mocOnly = p.get("moc_only") === "1";
   const mocStarOnly = p.get("moc_star") === "1";
   const hasCover = p.get("has_cover") === "1";
+  const publishedOnly = p.get("published_only") === "1";
   const award = (p.get("award") || "").trim();
+  const maxPubDate = new Date(Date.now() + 45 * 86400000).toISOString().slice(0, 7);
   const sort = p.get("sort") || "date_desc";
   const page = Math.max(1, parseInt(p.get("page") || "1", 10) || 1);
   const limit = Math.min(60, Math.max(1, parseInt(p.get("limit") || "24", 10) || 24));
@@ -29,9 +37,18 @@ export async function onRequestGet({ request, env }) {
 
   if (safe) {
     where.push("rating != '限制級'");
+    const unsafeChecks = UNSAFE_KEYWORDS.map(() => "(title NOT LIKE ? AND summary NOT LIKE ?)");
+    where.push(`(${unsafeChecks.join(" AND ")})`);
+    for (const kw of UNSAFE_KEYWORDS) {
+      const like = `%${kw}%`;
+      binds.push(like, like);
+    }
   }
   if (hideExam) {
     where.push("category NOT IN ('考試用書', '教科書', '參考書')");
+    if (!age.includes("成人(學術)")) {
+      where.push("age_group != '成人(學術)'");
+    }
   }
   if (mocOnly) {
     where.push("is_moc = 1");
@@ -41,6 +58,10 @@ export async function onRequestGet({ request, env }) {
   }
   if (hasCover) {
     where.push("cover_url != ''");
+  }
+  if (publishedOnly) {
+    where.push("pub_date != '' AND pub_date <= ? AND age_group != '成人(學術)' AND category != ''");
+    binds.push(maxPubDate);
   }
   if (award) {
     where.push("award_tag LIKE ?");
@@ -107,11 +128,11 @@ export async function onRequestGet({ request, env }) {
 
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
 
-  let orderSql = "ORDER BY pub_date DESC, is_moc_star DESC, is_moc DESC, isbn DESC";
+  let orderSql = `ORDER BY CASE WHEN pub_date <= '${maxPubDate}' THEN 0 ELSE 1 END, pub_date DESC, is_moc_star DESC, is_moc DESC, isbn DESC`;
   if (sort === "rich_first") {
-    orderSql = "ORDER BY CASE WHEN cover_url != '' THEN 0 ELSE 1 END, is_moc_star DESC, is_moc DESC, pub_date DESC, isbn DESC";
+    orderSql = `ORDER BY CASE WHEN cover_url != '' THEN 0 ELSE 1 END, is_moc_star DESC, is_moc DESC, CASE WHEN pub_date <= '${maxPubDate}' THEN 0 ELSE 1 END, pub_date DESC, isbn DESC`;
   } else if (sort === "moc_first") {
-    orderSql = "ORDER BY is_moc_star DESC, is_moc DESC, CASE WHEN cover_url != '' THEN 0 ELSE 1 END, pub_date DESC, isbn DESC";
+    orderSql = `ORDER BY is_moc_star DESC, is_moc DESC, CASE WHEN cover_url != '' THEN 0 ELSE 1 END, CASE WHEN pub_date <= '${maxPubDate}' THEN 0 ELSE 1 END, pub_date DESC, isbn DESC`;
   } else if (sort === "date_asc") {
     orderSql = "ORDER BY pub_date ASC, isbn ASC";
   } else if (sort === "price_asc") {

@@ -16,6 +16,13 @@ PUBLIC_DIR = ROOT_DIR / "public"
 DB_PATH = ROOT_DIR / "data" / "books.db"
 
 
+UNSAFE_KEYWORDS = [
+    "床上功夫", "情色", "色色", "淫", "調教", "魅魔", "發情",
+    "肉慾", "春藥", "催眠", "癡漢", "18禁", "後宮", "榨乾",
+    "色誘", "女體", "侵犯", "禁斷", "愛液", "肉體", "H漫",
+]
+
+
 def get_conn():
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
@@ -112,8 +119,15 @@ class BookFinderHandler(SimpleHTTPRequestHandler):
 
         if safe:
             where.append("rating != '限制級'")
+            checks = ["(title NOT LIKE ? AND summary NOT LIKE ?)" for _ in UNSAFE_KEYWORDS]
+            where.append(f"({' AND '.join(checks)})")
+            for kw in UNSAFE_KEYWORDS:
+                like = f"%{kw}%"
+                binds.extend([like, like])
         if hide_exam:
             where.append("category NOT IN ('考試用書', '教科書', '參考書')")
+            if "成人(學術)" not in age:
+                where.append("age_group != '成人(學術)'")
         if moc_only:
             where.append("is_moc = 1")
         if moc_star:

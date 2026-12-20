@@ -631,7 +631,7 @@ async function loadHomeShelves() {
     const [obRes, mocRes, latestRes] = await Promise.all([
       fetch("/api/books?award=Openbook&sort=date_desc&limit=5").then((r) => r.json()),
       fetch("/api/books?moc_star=1&has_cover=1&sort=date_desc&limit=5").then((r) => r.json()),
-      fetch("/api/books?media_type=%E5%9C%96%E6%9B%B8&safe=1&hide_exam=1&sort=date_desc&limit=10").then((r) => r.json()),
+      fetch("/api/books?media_type=%E5%9C%96%E6%9B%B8&safe=1&hide_exam=1&published_only=1&sort=date_desc&limit=10").then((r) => r.json()),
     ]);
     const rec = [...(obRes.items || []), ...(mocRes.items || [])];
     renderShelfRow(els.recommendedShelf, rec, false);

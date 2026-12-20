@@ -12,8 +12,8 @@ export async function onRequestGet({ env }) {
         "SELECT category AS name, COUNT(*) AS count FROM books WHERE category != '' GROUP BY category ORDER BY count DESC LIMIT 30"
       ).all(),
       env.DB.prepare(
-        "SELECT pub_year AS year, COUNT(*) AS count FROM books WHERE pub_year >= 2015 AND pub_year <= 2030 GROUP BY pub_year ORDER BY pub_year DESC"
-      ).all(),
+        "SELECT pub_year AS year, COUNT(*) AS count FROM books WHERE pub_year >= 2015 AND pub_year <= ? GROUP BY pub_year ORDER BY pub_year DESC"
+      ).bind(new Date().getFullYear()).all(),
       env.DB.prepare(
         "SELECT COUNT(*) AS total, SUM(is_moc) AS moc_count, SUM(is_moc_star) AS star_count FROM books"
       ).first(),
