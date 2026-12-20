@@ -50,6 +50,8 @@ const els = {
   hideExamCheck: document.getElementById("hideExamCheck"),
   mocOnlyCheck: document.getElementById("mocOnlyCheck"),
   hasCoverCheck: document.getElementById("hasCoverCheck"),
+  yearSinceCheck: document.getElementById("yearSinceCheck"),
+  yearBeforeCheck: document.getElementById("yearBeforeCheck"),
   smartBanner: document.getElementById("smartBanner"),
   homeShelves: document.getElementById("homeShelves"),
   recommendedShelf: document.getElementById("recommendedShelf"),
@@ -170,6 +172,8 @@ function syncControlsFromState() {
   els.hideExamCheck.checked = state.hide_exam;
   els.mocOnlyCheck.checked = state.moc_only;
   els.hasCoverCheck.checked = state.has_cover;
+  els.yearSinceCheck.checked = Boolean(state.year && state.year_from && !state.year_to);
+  els.yearBeforeCheck.checked = Boolean(state.year && state.year_to && !state.year_from);
 
   document.querySelectorAll(".preset-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.preset === state.activePreset);
@@ -401,28 +405,12 @@ async function loadStats() {
     els.categorySelect.appendChild(catFrag);
 
     const yearFrag = document.createDocumentFragment();
-    const yearsList = data.years || [];
-
-    const grpSince = document.createElement("optgroup");
-    grpSince.label = "某年以後（含當年）";
-    yearsList.forEach((y) => {
-      const opt = document.createElement("option");
-      opt.value = `${y.year}+`;
-      opt.textContent = `${y.year} 年以後（含當年）`;
-      grpSince.appendChild(opt);
-    });
-    yearFrag.appendChild(grpSince);
-
-    const grpExact = document.createElement("optgroup");
-    grpExact.label = "僅限當年";
-    yearsList.forEach((y) => {
+    (data.years || []).forEach((y) => {
       const opt = document.createElement("option");
       opt.value = String(y.year);
       opt.textContent = `${y.year} 年 (${Number(y.count).toLocaleString("zh-TW")})`;
-      grpExact.appendChild(opt);
+      yearFrag.appendChild(opt);
     });
-    yearFrag.appendChild(grpExact);
-
     els.yearSelect.appendChild(yearFrag);
   } catch {
     els.statsPill.textContent = "無法載入統計資料";
@@ -659,10 +647,14 @@ function renderShelfRow(container, books, autoEnrich = false) {
 async function loadHomeShelves() {
   try {
     const [obRes, mocRes, latestRes] = await Promise.all([
-      fetch("/api/books?award=Openbook&sort=date_desc&limit=5").then((r) => r.json()),
-      fetch("/api/books?moc_star=1&has_cover=1&sort=date_desc&limit=5").then((r) => r.json()),
-      fetch("/api/books?media_type=%E5%9C%96%E6%9B%B8&safe=1&hide_exam=1&published_only=1&sort=date_desc&limit=10").then((r) => r.json()),
+      fetch("/api/books?award=Openbook&no_count=1&sort=date_desc&limit=5").then((r) => r.json()),
+      fetch("/api/books?moc_star=1&has_cover=1&no_count=1&sort=date_desc&limit=5").then((r) => r.json()),
+      fetch("/api/books?media_type=%E5%9C%96%E6%9B%B8&safe=1&hide_exam=1&published_only=1&no_count=1&sort=date_desc&limit=10").then((r) => r.json()),
     ]);
+    if (obRes.error || mocRes.error || latestRes.error) {
+      els.homeShelves.hidden = true;
+      return;
+    }
     const rec = [...(obRes.items || []), ...(mocRes.items || [])];
     renderShelfRow(els.recommendedShelf, rec, false);
     renderShelfRow(els.latestShelf, latestRes.items || [], true);
@@ -688,13 +680,11 @@ async function loadBooks(allowAutoRelax = false) {
   if (state.age) params.set("age", state.age);
   if (state.category) params.set("category", state.category);
   if (state.media_type) params.set("media_type", state.media_type);
-  if (state.year && state.year.endsWith("+")) {
-    params.set("year_from", state.year.slice(0, -1));
-  } else if (state.year) {
-    params.set("year", state.year);
-  } else {
+  if (state.year_from || state.year_to) {
     if (state.year_from) params.set("year_from", state.year_from);
     if (state.year_to) params.set("year_to", state.year_to);
+  } else if (state.year) {
+    params.set("year", state.year);
   }
   params.set("sort", state.sort);
   params.set("safe", state.safe ? "1" : "0");
@@ -801,7 +791,12 @@ async function loadBooks(allowAutoRelax = false) {
       runBackgroundEnrich(enrichQueue, renderToken);
     }
   } catch (err) {
-    els.bookGrid.innerHTML = `<div class="empty-state">載入失敗：${escHtml(err.message)}</div>`;
+    const msg = String(err.message || err);
+    if (msg.includes("row read limit")) {
+      els.bookGrid.innerHTML = `<div class="empty-state">今日免費資料庫讀取額度已達上限，將於台灣時間 <strong>每日早上 08:00</strong> 自動重置恢復！</div>`;
+    } else {
+      els.bookGrid.innerHTML = `<div class="empty-state">載入失敗：${escHtml(msg)}</div>`;
+    }
   }
 }
 
@@ -821,7 +816,7 @@ function onSmartSearch() {
       state.year_from = "";
       state.year_to = "";
     } else if (parsed.year_from || parsed.year_to) {
-      state.year = parsed.year_from && !parsed.year_to ? `${parsed.year_from}+` : "";
+      state.year = parsed.year_from || parsed.year_to;
       state.year_from = parsed.year_from;
       state.year_to = parsed.year_to;
     }
@@ -845,8 +840,16 @@ function onFilterChange() {
   state.category = els.categorySelect.value;
   state.media_type = els.mediaSelect.value;
   state.year = els.yearSelect.value;
-  state.year_from = "";
-  state.year_to = "";
+  if (state.year && els.yearSinceCheck.checked) {
+    state.year_from = state.year;
+    state.year_to = "";
+  } else if (state.year && els.yearBeforeCheck.checked) {
+    state.year_from = "";
+    state.year_to = state.year;
+  } else {
+    state.year_from = "";
+    state.year_to = "";
+  }
   state.sort = els.sortSelect.value;
   state.safe = els.safeCheck.checked;
   state.hide_exam = els.hideExamCheck.checked;
@@ -867,6 +870,16 @@ els.qInput.addEventListener("keydown", (e) => {
 [els.ageSelect, els.categorySelect, els.mediaSelect, els.yearSelect, els.sortSelect, els.safeCheck, els.hideExamCheck, els.mocOnlyCheck, els.hasCoverCheck].forEach(
   (el) => el.addEventListener("change", onFilterChange)
 );
+els.yearSinceCheck.addEventListener("change", () => {
+  if (els.yearSinceCheck.checked) els.yearBeforeCheck.checked = false;
+  if (!els.yearSelect.value && els.yearSinceCheck.checked) els.yearSelect.value = "2024";
+  onFilterChange();
+});
+els.yearBeforeCheck.addEventListener("change", () => {
+  if (els.yearBeforeCheck.checked) els.yearSinceCheck.checked = false;
+  if (!els.yearSelect.value && els.yearBeforeCheck.checked) els.yearSelect.value = "2024";
+  onFilterChange();
+});
 
 document.querySelectorAll(".topic-chip").forEach((btn) => {
   btn.addEventListener("click", () => {

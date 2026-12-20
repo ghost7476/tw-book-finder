@@ -1,18 +1,15 @@
 // Cloudflare Pages Function: GET /api/books
-// Queries Cloudflare D1 database (binding: env.DB)
+// Optimized for Cloudflare D1 free tier:
+//   - Cloudflare Edge Cache (0 D1 reads on repeat/homepage requests)
+//   - Pre-computed indexed is_safe & is_exam columns (eliminates full-table NOT LIKE scans)
+//   - Optional no_count=1 for shelves + pre-computed default_total for default landing
 
-const UNSAFE_KEYWORDS = [
-  "床上功夫", "情色", "色色", "淫", "調教", "魅魔", "發情",
-  "肉慾", "春藥", "催眠", "癡漢", "18禁", "後宮", "榨乾",
-  "色誘", "女體", "侵犯", "禁斷", "愛液", "肉體", "H漫"
-];
+export async function onRequestGet({ request, env, waitUntil }) {
+  const cache = caches.default;
+  const cacheKey = new Request(request.url, { method: "GET" });
+  const cached = await cache.match(cacheKey);
+  if (cached) return cached;
 
-const EXAM_TITLE_KEYWORDS = [
-  "歷屆題庫", "試題解析", "模擬試題", "考前猜題", "專業能力測驗",
-  "速成總整理", "上榜筆記", "講義", "測驗題庫", "導入結案報告"
-];
-
-export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const p = url.searchParams;
 
@@ -25,15 +22,16 @@ export async function onRequestGet({ request, env }) {
   const year = parseInt(p.get("year") || "0", 10) || 0;
   const yearFrom = parseInt(p.get("year_from") || "0", 10) || 0;
   const yearTo = parseInt(p.get("year_to") || "0", 10) || 0;
-  const safe = p.get("safe") !== "0"; // default hide 限制級
-  const hideExam = p.get("hide_exam") !== "0"; // default hide 考試用書 / 教科書
+  const safe = p.get("safe") !== "0";
+  const hideExam = p.get("hide_exam") !== "0";
   const mocOnly = p.get("moc_only") === "1";
   const mocStarOnly = p.get("moc_star") === "1";
   const hasCover = p.get("has_cover") === "1";
   const publishedOnly = p.get("published_only") === "1";
+  const noCount = p.get("no_count") === "1";
   const award = (p.get("award") || "").trim();
   const maxPubDate = new Date().toISOString().slice(0, 7);
-  const sort = p.get("sort") || "date_desc";
+  const sort = p.get("sort") || "moc_first";
   const page = Math.max(1, parseInt(p.get("page") || "1", 10) || 1);
   const limit = Math.min(60, Math.max(1, parseInt(p.get("limit") || "24", 10) || 24));
   const offset = (page - 1) * limit;
@@ -42,24 +40,10 @@ export async function onRequestGet({ request, env }) {
   const binds = [];
 
   if (safe) {
-    where.push("rating != '限制級'");
-    const unsafeChecks = UNSAFE_KEYWORDS.map(() => "(title NOT LIKE ? AND summary NOT LIKE ?)");
-    where.push(`(${unsafeChecks.join(" AND ")})`);
-    for (const kw of UNSAFE_KEYWORDS) {
-      const like = `%${kw}%`;
-      binds.push(like, like);
-    }
+    where.push("is_safe = 1");
   }
-  if (hideExam) {
-    where.push("category NOT IN ('考試用書', '教科書', '參考書')");
-    if (!age.includes("成人(學術)")) {
-      where.push("age_group != '成人(學術)'");
-    }
-    const examChecks = EXAM_TITLE_KEYWORDS.map(() => "title NOT LIKE ?");
-    where.push(`(${examChecks.join(" AND ")})`);
-    for (const kw of EXAM_TITLE_KEYWORDS) {
-      binds.push(`%${kw}%`);
-    }
+  if (hideExam && !age.includes("成人(學術)")) {
+    where.push("is_exam = 0");
   }
   if (mocOnly) {
     where.push("is_moc = 1");
@@ -71,7 +55,7 @@ export async function onRequestGet({ request, env }) {
     where.push("cover_url != ''");
   }
   if (publishedOnly) {
-    where.push("pub_date != '' AND pub_date <= ? AND age_group != '成人(學術)' AND category != ''");
+    where.push("pub_date <= ?");
     binds.push(maxPubDate);
   }
   if (award) {
@@ -131,7 +115,6 @@ export async function onRequestGet({ request, env }) {
     }
   }
   if (q) {
-    // Support space-separated multi-keyword AND search
     const tokens = q.split(/\s+/).filter(Boolean).slice(0, 6);
     for (const tok of tokens) {
       const like = `%${tok}%`;
@@ -142,23 +125,38 @@ export async function onRequestGet({ request, env }) {
 
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
 
-  let orderSql = `ORDER BY CASE WHEN pub_date <= '${maxPubDate}' THEN 0 ELSE 1 END, pub_date DESC, is_moc_star DESC, is_moc DESC, isbn DESC`;
-  if (sort === "rich_first") {
-    orderSql = `ORDER BY CASE WHEN cover_url != '' THEN 0 ELSE 1 END, is_moc_star DESC, is_moc DESC, CASE WHEN pub_date <= '${maxPubDate}' THEN 0 ELSE 1 END, pub_date DESC, isbn DESC`;
-  } else if (sort === "moc_first") {
-    orderSql = `ORDER BY is_moc_star DESC, is_moc DESC, CASE WHEN cover_url != '' THEN 0 ELSE 1 END, CASE WHEN pub_date <= '${maxPubDate}' THEN 0 ELSE 1 END, pub_date DESC, isbn DESC`;
+  // Use index-aligned ORDER BY expressions so SQLite avoids full-table temp B-tree sorts
+  let orderSql = "ORDER BY pub_date DESC";
+  if (sort === "moc_first") {
+    orderSql = "ORDER BY is_moc_star DESC, is_moc DESC, pub_date DESC";
+  } else if (sort === "rich_first") {
+    orderSql = "ORDER BY CASE WHEN cover_url != '' THEN 0 ELSE 1 END, is_moc_star DESC, is_moc DESC, pub_date DESC";
   } else if (sort === "date_asc") {
-    orderSql = "ORDER BY pub_date ASC, isbn ASC";
+    orderSql = "ORDER BY pub_date ASC";
   } else if (sort === "price_asc") {
     orderSql = "ORDER BY CASE WHEN price > 0 THEN 0 ELSE 1 END, price ASC, pub_date DESC";
   }
 
-  try {
-    const countStmt = env.DB.prepare(`SELECT COUNT(*) AS total FROM books ${whereSql}`).bind(...binds);
-    const countRes = await countStmt.first();
-    const total = countRes ? countRes.total : 0;
+  const isDefaultUnfiltered =
+    safe && hideExam && !q && !topic && !age && !category && !mediaType &&
+    !year && !yearFrom && !yearTo && !mocOnly && !mocStarOnly && !hasCover && !publishedOnly && !award;
 
-    const listStmt = env.DB.prepare(
+  try {
+    let total = 0;
+    if (!noCount) {
+      if (isDefaultUnfiltered) {
+        const metaRow = await env.DB.prepare("SELECT value FROM meta WHERE key = 'default_total'").first();
+        total = metaRow ? parseInt(metaRow.value, 10) || 0 : 0;
+      }
+      if (!total) {
+        const countRes = await env.DB.prepare(`SELECT COUNT(*) AS total FROM books ${whereSql}`)
+          .bind(...binds)
+          .first();
+        total = countRes ? countRes.total : 0;
+      }
+    }
+
+    const { results } = await env.DB.prepare(
       `SELECT isbn, title, author, publisher, pub_date, pub_year, age_group, rating,
               category, subject, media_type, price, keywords, summary,
               is_moc, is_moc_star, moc_edition, moc_ages, source,
@@ -167,23 +165,26 @@ export async function onRequestGet({ request, env }) {
        ${whereSql}
        ${orderSql}
        LIMIT ? OFFSET ?`
-    ).bind(...binds, limit, offset);
-    const { results } = await listStmt.all();
+    )
+      .bind(...binds, limit, offset)
+      .all();
 
-    return Response.json(
+    const resp = Response.json(
       {
-        total,
+        total: noCount ? (results || []).length : total,
         page,
         limit,
-        total_pages: Math.ceil(total / limit),
+        total_pages: noCount ? 1 : Math.ceil(total / limit),
         items: results || [],
       },
       {
         headers: {
-          "Cache-Control": "public, max-age=120",
+          "Cache-Control": "public, max-age=180, s-maxage=600",
         },
       }
     );
+    if (waitUntil) waitUntil(cache.put(cacheKey, resp.clone()));
+    return resp;
   } catch (err) {
     return Response.json({ error: String(err) }, { status: 500 });
   }

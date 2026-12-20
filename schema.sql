@@ -23,8 +23,16 @@ CREATE TABLE IF NOT EXISTS books (
     cover_url TEXT DEFAULT '',         -- Book cover image URL (MOC / Google Books / Openbook)
     enriched_at TEXT DEFAULT '',       -- Timestamp or 'checked' when external API was queried
     award_tag TEXT DEFAULT '',         -- e.g. 'Openbook童書', 'Openbook好書獎', '金漫獎'
-    external_url TEXT DEFAULT ''       -- Optional link to official award review page
+    external_url TEXT DEFAULT '',      -- Optional link to official award review page
+    is_safe INTEGER DEFAULT 1,         -- Pre-computed: 0 if 限制級 or unsafe keywords
+    is_exam INTEGER DEFAULT 0          -- Pre-computed: 1 if 考試/教科書/學術書/題庫
 );
+
+CREATE INDEX IF NOT EXISTS idx_books_default_browse ON books(is_safe, is_exam, is_moc_star DESC, is_moc DESC, pub_date DESC);
+CREATE INDEX IF NOT EXISTS idx_books_latest_print ON books(is_safe, is_exam, media_type, pub_date DESC);
+CREATE INDEX IF NOT EXISTS idx_books_age_browse ON books(is_safe, is_exam, age_group, pub_date DESC);
+CREATE INDEX IF NOT EXISTS idx_books_cat_browse ON books(is_safe, is_exam, category, pub_date DESC);
+CREATE INDEX IF NOT EXISTS idx_books_award_browse ON books(is_safe, is_exam, award_tag, pub_date DESC);
 
 CREATE INDEX IF NOT EXISTS idx_books_age ON books(age_group);
 CREATE INDEX IF NOT EXISTS idx_books_category ON books(category);

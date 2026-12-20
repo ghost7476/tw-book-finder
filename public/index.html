@@ -128,6 +128,14 @@
           <input type="checkbox" id="hasCoverCheck" />
           <span>🖼️ 只看有真實封面的書</span>
         </label>
+        <label class="checkbox-pill" title="需先選擇出版年份">
+          <input type="checkbox" id="yearSinceCheck" />
+          <span>⏩ 年份含以後</span>
+        </label>
+        <label class="checkbox-pill" title="需先選擇出版年份">
+          <input type="checkbox" id="yearBeforeCheck" />
+          <span>⏪ 年份含過去（該年以前）</span>
+        </label>
       </div>
     </section>
 
@@ -216,6 +224,9 @@
         </ul>
       </div>
       <div class="footer-note">
+        <strong>📅 為什麼完整書目從 2024 年起算，2023 年以前較少？</strong><br />
+        國家圖書館「免帳號公開下載」的開放資料 CSV 檔案自 <strong>2024 年 1 月</strong>起提供（2023 年以前之歷史批次檔僅限圖書館與出版機構以書面用印申請帳號下載）。因此本站 2024 年起收錄全台灣完整新書書目（每月自動增量更新），2020–2023 年則優先收錄歷屆 Openbook 好書獎得獎精選書單。
+        <br /><br />
         <strong>💡 為什麼部分書籍顯示虛擬書封、沒有實體圖片？</strong><br />
         台灣目前沒有統一開放全書目的官方書封資料庫（國圖 ISBN 開放資料僅含文字書目），而各縣市公共圖書館顯示的書封多為系統商向書商付費簽約授權或採購時隨書附贈之圖檔；各大網路書店亦設有防爬蟲與版權限制。本網站基於尊重著作權原則，僅串接官方與合法免費開放來源（文化部、Openbook、Google Books、Open Library），若上述來源尚未收錄該書封面，系統會自動產生仿實體書封排版，並提供一鍵連結供您前往博客來或圖書館查看完整書封與館藏。
         <br /><br />
@@ -224,6 +235,6 @@
     </div>
   </footer>
 
-  <script src="/app.js?v=10"></script>
+  <script src="/app.js?v=12"></script>
 </body>
 </html>
