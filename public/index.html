@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>台灣圖書分齡探索站｜依年齡、分類與安全分級找好書</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="hero">
+    <div class="container hero-inner">
+      <div>
+        <div class="eyebrow">台灣開放書目整合平臺</div>
+        <h1>台灣圖書分齡探索站</h1>
+        <p class="subtitle">
+          整合國家圖書館 ISBN 新書開放資料與文化部「中小學生讀物選介」，依適讀年齡、分類與分級快速找書，不再迷失在電商與圖書館分類裡。
+        </p>
+      </div>
+      <div class="stats-pill" id="statsPill">載入書庫統計中…</div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Quick Presets -->
+    <section class="presets" aria-label="快速情境篩選">
+      <button class="preset-btn" data-preset="kid_comics">🧒 適合小孩看的漫畫</button>
+      <button class="preset-btn" data-preset="moc_all">🌟 文化部精選兒少好書</button>
+      <button class="preset-btn" data-preset="moc_star">⭐ 文化部精選之星</button>
+      <button class="preset-btn" data-preset="toddler">🎨 幼兒繪本讀物 (0-6歲)</button>
+      <button class="preset-btn" data-preset="teen_comics">📖 青少年普遍級漫畫</button>
+      <button class="preset-btn" data-preset="latest_print">📚 最新實體新書</button>
+      <button class="preset-btn preset-reset" data-preset="reset">↺ 重設篩選</button>
+    </section>
+
+    <!-- Filter Panel -->
+    <section class="filter-card">
+      <div class="search-row">
+        <input
+          type="search"
+          id="qInput"
+          placeholder="搜尋書名、作者、出版社、關鍵字或 ISBN…"
+          autocomplete="off"
+        />
+        <button id="searchBtn" class="btn-primary">搜尋</button>
+      </div>
+
+      <div class="filter-grid">
+        <label class="field">
+          <span>適讀年齡層</span>
+          <select id="ageSelect">
+            <option value="">全部年齡層</option>
+            <option value="嬰幼兒(0-3歲)">嬰幼兒 (0-3歲)</option>
+            <option value="幼兒(3-6歲)">幼兒 (3-6歲)</option>
+            <option value="兒童(6-12歲)">兒童 (6-12歲)</option>
+            <option value="幼兒(3-6歲),兒童(6-12歲)">幼兒＋兒童 (3-12歲)</option>
+            <option value="青少年">青少年</option>
+            <option value="成人(一般)">成人 (一般)</option>
+            <option value="成人(學術)">成人 (學術)</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>書店分類</span>
+          <select id="categorySelect">
+            <option value="">全部分類</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>出版形式</span>
+          <select id="mediaSelect">
+            <option value="">全部形式</option>
+            <option value="圖書">僅實體圖書</option>
+            <option value="數位平台電子書">僅電子書</option>
+            <option value="有聲出版品">有聲出版品</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>出版年份</span>
+          <select id="yearSelect">
+            <option value="">全部年份</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>排序方式</span>
+          <select id="sortSelect">
+            <option value="date_desc">最新出版優先</option>
+            <option value="moc_first">文化部精選優先</option>
+            <option value="price_asc">定價由低到高</option>
+            <option value="date_asc">較早出版優先</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="toggle-row">
+        <label class="checkbox-pill">
+          <input type="checkbox" id="safeCheck" checked />
+          <span>🛡️ 隱藏限制級</span>
+        </label>
+        <label class="checkbox-pill">
+          <input type="checkbox" id="hideExamCheck" checked />
+          <span>🚫 隱藏考試用書／教科書</span>
+        </label>
+        <label class="checkbox-pill">
+          <input type="checkbox" id="mocOnlyCheck" />
+          <span>🌟 只看文化部評選好書（附專家簡介）</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- Results Header -->
+    <div class="results-bar">
+      <div id="resultCount" class="result-count">載入中…</div>
+      <div class="pagination-inline" id="topPager"></div>
+    </div>
+
+    <!-- Book Grid -->
+    <section id="bookGrid" class="book-grid" aria-live="polite"></section>
+
+    <!-- Bottom Pagination -->
+    <nav class="pagination" id="bottomPager" aria-label="分頁導覽"></nav>
+  </main>
+
+  <!-- Detail Modal -->
+  <dialog id="detailModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div id="modalBadges" class="badges"></div>
+        <button id="closeModalBtn" class="icon-btn" aria-label="關閉">✕</button>
+      </div>
+      <h2 id="modalTitle"></h2>
+      <div id="modalMeta" class="modal-meta"></div>
+      <div id="modalSummaryWrap" class="modal-summary-wrap" hidden>
+        <h3>書籍簡介／評選推薦</h3>
+        <p id="modalSummary"></p>
+      </div>
+      <div id="modalKeywordsWrap" class="modal-keywords" hidden></div>
+      <div id="modalLinks" class="modal-links"></div>
+    </div>
+  </dialog>
+
+  <footer class="footer">
+    <div class="container">
+      資料來源：國家圖書館「臺灣出版新書預告書訊」（政府資料開放平臺）＆ 文化部「中小學生讀物選介」。本網站僅提供書目檢索與分齡篩選，點擊外部連結可查詢書店與各縣市圖書館館藏。
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+-- Cloudflare D1 / SQLite Schema for Taiwan Book Finder
+
+CREATE TABLE IF NOT EXISTS books (
+    isbn TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    author TEXT DEFAULT '',
+    publisher TEXT DEFAULT '',
+    pub_date TEXT DEFAULT '',          -- YYYY-MM format (e.g. '2026-04')
+    pub_year INTEGER DEFAULT 0,        -- e.g. 2026
+    age_group TEXT DEFAULT '',         -- Standardized: 嬰幼兒(0-3歲), 幼兒(3-6歲), 兒童(6-12歲), 青少年, 成人(一般), 成人(學術)
+    rating TEXT DEFAULT '普遍級',       -- 普遍級 / 限制級
+    category TEXT DEFAULT '',          -- 建議上架分類: 漫畫書, 兒童讀物, 小說, ...
+    subject TEXT DEFAULT '',           -- 圖書主題 / 文化部類別
+    media_type TEXT DEFAULT '圖書',     -- 圖書, 數位平台電子書, 有聲出版品
+    price INTEGER DEFAULT 0,
+    keywords TEXT DEFAULT '',
+    summary TEXT DEFAULT '',           -- 書籍簡介 (from MOC or future enrichment)
+    is_moc INTEGER DEFAULT 0,          -- 1 if selected by 文化部中小學生讀物選介
+    is_moc_star INTEGER DEFAULT 0,     -- 1 if 精選之星
+    moc_edition TEXT DEFAULT '',       -- e.g. 第48次
+    moc_ages TEXT DEFAULT '',          -- Fine-grained ages from MOC, e.g. 小學低年級、小學中年級
+    source TEXT DEFAULT 'NCL'          -- NCL / MOC / NCL+MOC
+);
+
+CREATE INDEX IF NOT EXISTS idx_books_age ON books(age_group);
+CREATE INDEX IF NOT EXISTS idx_books_category ON books(category);
+CREATE INDEX IF NOT EXISTS idx_books_rating ON books(rating);
+CREATE INDEX IF NOT EXISTS idx_books_pub_date ON books(pub_date DESC);
+CREATE INDEX IF NOT EXISTS idx_books_pub_year ON books(pub_year DESC);
+CREATE INDEX IF NOT EXISTS idx_books_media_type ON books(media_type);
+CREATE INDEX IF NOT EXISTS idx_books_is_moc ON books(is_moc);
+CREATE INDEX IF NOT EXISTS idx_books_filter_combo ON books(rating, age_group, category, pub_date DESC);
+
+CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
