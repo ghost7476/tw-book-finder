@@ -15,6 +15,28 @@ import fetch_data as fd
 
 OUT_SQL = fd.DATA_DIR / "d1_sync_latest.sql"
 
+UNSAFE_KEYWORDS = [
+    "床上功夫", "情色", "色色", "淫", "調教", "魅魔", "發情",
+    "肉慾", "春藥", "催眠", "癡漢", "18禁", "後宮", "榨乾",
+    "色誘", "女體", "侵犯", "禁斷", "愛液", "肉體", "H漫",
+]
+EXAM_TITLE_KEYWORDS = [
+    "歷屆題庫", "試題解析", "模擬試題", "考前猜題", "專業能力測驗",
+    "速成總整理", "上榜筆記", "講義", "測驗題庫", "導入結案報告",
+]
+
+
+def compute_flags(b: dict) -> tuple[int, int]:
+    title = b.get("title") or ""
+    summary = b.get("summary") or ""
+    is_safe = 0 if (b.get("rating") == "限制級" or any(k in title or k in summary for k in UNSAFE_KEYWORDS)) else 1
+    is_exam = 1 if (
+        b.get("category") in ("考試用書", "教科書", "參考書")
+        or b.get("age_group") == "成人(學術)"
+        or any(k in title for k in EXAM_TITLE_KEYWORDS)
+    ) else 0
+    return is_safe, is_exam
+
 
 def esc(v) -> str:
     if isinstance(v, int):
@@ -57,10 +79,12 @@ def main():
     cols = [
         "isbn", "title", "author", "publisher", "pub_date", "pub_year",
         "age_group", "rating", "category", "subject", "media_type",
-        "price", "keywords", "source"
+        "price", "keywords", "source", "is_safe", "is_exam"
     ]
     col_list = ",".join(cols)
     items = list(all_books.values())
+    for b in items:
+        b["is_safe"], b["is_exam"] = compute_flags(b)
 
     lines = []
     batch_size = 50
@@ -82,7 +106,9 @@ def main():
             "subject=CASE WHEN excluded.subject!='' THEN excluded.subject ELSE books.subject END, "
             "media_type=excluded.media_type, "
             "price=CASE WHEN excluded.price>0 THEN excluded.price ELSE books.price END, "
-            "keywords=CASE WHEN excluded.keywords!='' THEN excluded.keywords ELSE books.keywords END;"
+            "keywords=CASE WHEN excluded.keywords!='' THEN excluded.keywords ELSE books.keywords END, "
+            "is_safe=excluded.is_safe, "
+            "is_exam=excluded.is_exam;"
         )
         lines.append(stmt)
 
