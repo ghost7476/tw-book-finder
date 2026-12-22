@@ -98,7 +98,7 @@ function escHtml(str) {
 }
 
 // Bump when the shape of /api/books items changes, so 24h edge-cached responses are not reused
-const API_VERSION = "4";
+const API_VERSION = "5";
 
 const AGE_LABELS = {
   "0-3": "嬰幼兒 (0-3歲)",
@@ -123,7 +123,8 @@ const AGE_CONFIDENCES = { high: "高", medium: "中" };
 // Checked age range, or null when it is unknown / low-confidence and age_group should be shown instead
 function getCheckedAge(book) {
   if (!AGE_CONFIDENCES[book.age_confidence] || book.age_min == null || book.age_max == null) return null;
-  return { range: `${book.age_min}–${book.age_max} 歲`, source: AGE_SOURCES[book.age_source] || "" };
+  const range = book.age_max > 18 ? `${book.age_min} 歲以上` : `${book.age_min}–${book.age_max} 歲`;
+  return { range, source: AGE_SOURCES[book.age_source] || "" };
 }
 
 function buildAgeBadge(book) {
