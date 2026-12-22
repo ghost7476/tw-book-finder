@@ -4,6 +4,30 @@
 //   - Pre-computed indexed is_safe & is_exam columns (eliminates full-table NOT LIKE scans)
 //   - Optional no_count=1 for shelves + pre-computed default_total for default landing
 
+// NCL's coarse groups, used when a book has no trustworthy fine-grained age yet
+const NCL_AGE_GROUPS = [
+  ["嬰幼兒(0-3歲)", 0, 3],
+  ["幼兒(3-6歲)", 3, 6],
+  ["兒童(6-12歲)", 6, 12],
+  ["青少年", 12, 18],
+];
+
+// "6-8" → books whose checked age range overlaps 6-8. Unchecked or low-confidence books
+// fall back to age_group. Any other value (e.g. "成人(一般)") matches age_group exactly.
+function ageCondition(token) {
+  const m = token.match(/^(\d{1,2})-(\d{1,2})$/);
+  if (!m) return { sql: "age_group = ?", binds: [token] };
+  const lo = Number(m[1]);
+  const hi = Number(m[2]);
+  const groups = NCL_AGE_GROUPS.filter(([, a, b]) => a < hi && b > lo).map(([name]) => name);
+  const checked = "(age_confidence IN ('high', 'medium') AND age_min < ? AND age_max > ?)";
+  if (!groups.length) return { sql: checked, binds: [hi, lo] };
+  return {
+    sql: `(${checked} OR (age_confidence NOT IN ('high', 'medium') AND age_group IN (${groups.map(() => "?").join(",")})))`,
+    binds: [hi, lo, ...groups],
+  };
+}
+
 export async function onRequestGet({ request, env, waitUntil }) {
   const cache = caches.default;
   const cacheKey = new Request(request.url, { method: "GET" });
@@ -63,13 +87,10 @@ export async function onRequestGet({ request, env, waitUntil }) {
     binds.push(`%${award}%`);
   }
   if (age) {
-    const ages = age.split(",").map((s) => s.trim()).filter(Boolean);
-    if (ages.length === 1) {
-      where.push("age_group = ?");
-      binds.push(ages[0]);
-    } else if (ages.length > 1) {
-      where.push(`age_group IN (${ages.map(() => "?").join(",")})`);
-      binds.push(...ages);
+    const conds = age.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 8).map(ageCondition);
+    if (conds.length) {
+      where.push(`(${conds.map((c) => c.sql).join(" OR ")})`);
+      binds.push(...conds.flatMap((c) => c.binds));
     }
   }
   if (category) {
@@ -147,7 +168,8 @@ export async function onRequestGet({ request, env, waitUntil }) {
       `SELECT isbn, title, author, publisher, pub_date, pub_year, age_group, rating,
               category, subject, media_type, price, keywords, summary,
               is_moc, is_moc_star, moc_edition, moc_ages, source,
-              cover_url, enriched_at, award_tag, external_url
+              cover_url, enriched_at, award_tag, external_url,
+              age_min, age_max, age_source, age_confidence
        FROM books
        ${whereSql}
        ${orderSql}

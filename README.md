@@ -70,3 +70,20 @@ python scripts/dev_server.py
 啟用方式：在 GitHub Repository 的 **Settings → Secrets and variables → Actions** 新增以下 2 個 Secrets：
 - `CLOUDFLARE_API_TOKEN`（需具備 `Account > D1 > Edit` 權限）
 - `CLOUDFLARE_ACCOUNT_ID`（你的 Cloudflare Account ID）
+
+## 適讀年齡查核
+
+國圖的「適讀對象」級距太粗，因此另外用 `age_min`、`age_max`、`age_source`、`age_confidence` 記錄較細的適讀年齡。`age_checked_at` 為空字串代表**還沒查過**，每月同步進來的新書會自動是這個狀態。
+
+```powershell
+python scripts/age_ratings.py init              # 加欄位、還原 age_ratings.csv、匯入文化部年齡
+python scripts/age_ratings.py refresh           # 抓最近兩個月新書到本機
+python scripts/age_ratings.py status            # 看已查／未查數量
+python scripts/age_ratings.py pending           # 匯出待查清單
+python scripts/age_ratings.py apply 結果.csv     # 匯入判讀結果
+python scripts/age_ratings.py export            # 產生要匯入 D1 的 SQL
+```
+
+網站的年齡篩選以「範圍有重疊」為準；可信度 `low` 或還沒查過的書，沿用國圖的 `age_group`。
+
+查核結果的正本是 `age_ratings.csv`（納入 git）。`books.db` 重建後執行 `init` 即可還原。

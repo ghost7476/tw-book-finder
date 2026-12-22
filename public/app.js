@@ -97,6 +97,58 @@ function escHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
+// Bump when the shape of /api/books items changes, so 24h edge-cached responses are not reused
+const API_VERSION = "2";
+
+const AGE_LABELS = {
+  "0-3": "嬰幼兒 (0-3歲)",
+  "3-6": "幼兒園 (3-6歲)",
+  "6-8": "小一、小二 (6-8歲)",
+  "8-10": "小三、小四 (8-10歲)",
+  "10-12": "小五、小六 (10-12歲)",
+  "12-15": "國中 (12-15歲)",
+  "15-18": "高中 (15-18歲)",
+  "6-12": "國小全部 (6-12歲)",
+  "6-18": "國小＋青少年 (6-18歲)",
+  "12-18": "青少年 (12-18歲)",
+  "成人(一般)": "成人 (一般)",
+};
+
+// Next wider age filter to offer when results are scarce ("" = no age limit)
+const AGE_RELAX = { "6-8": "6-12", "8-10": "6-12", "10-12": "6-12", "6-12": "6-18", "3-12": "6-18", "6-18": "" };
+
+const AGE_SOURCES = { moc: "文化部", ai: "AI 推估", web: "上網查證" };
+const AGE_CONFIDENCES = { high: "高", medium: "中" };
+
+// Checked age range, or null when it is unknown / low-confidence and age_group should be shown instead
+function getCheckedAge(book) {
+  if (!AGE_CONFIDENCES[book.age_confidence] || book.age_min == null || book.age_max == null) return null;
+  return { range: `${book.age_min}–${book.age_max} 歲`, source: AGE_SOURCES[book.age_source] || "" };
+}
+
+function buildAgeBadge(book) {
+  const checked = getCheckedAge(book);
+  if (checked) {
+    const cls = book.age_min < 12 ? "badge-age-kid" : "badge-age-teen";
+    return `<span class="badge ${cls}">適讀 ${escHtml(checked.range)}・${escHtml(checked.source)}</span>`;
+  }
+  if (!book.age_group) return "";
+  return `<span class="badge ${getAgeBadgeClass(book.age_group)}">${escHtml(book.age_group)}</span>`;
+}
+
+function buildAgeMeta(book) {
+  const checked = getCheckedAge(book);
+  const rows = [];
+  if (checked) {
+    const note = book.age_source === "ai"
+      ? `AI 依書目資料推估，可信度${AGE_CONFIDENCES[book.age_confidence]}`
+      : book.age_source === "moc" ? "文化部評審建議" : checked.source;
+    rows.push(`<div><strong>適讀年齡：</strong>${escHtml(checked.range)}（${escHtml(note)}）</div>`);
+  }
+  if (book.age_group) rows.push(`<div><strong>國圖適讀對象：</strong>${escHtml(book.age_group)}</div>`);
+  return rows.join("");
+}
+
 function getAgeBadgeClass(age) {
   if (!age) return "badge-age-adult";
   if (age.includes("嬰幼兒") || age.includes("幼兒") || age.includes("兒童")) return "badge-age-kid";
@@ -216,16 +268,21 @@ function parseNaturalQuery(raw) {
 
   // 1. Detect age intent
   const ageRules = [
-    { re: /(嬰幼兒|寶寶|0-3歲|0到3歲)/g, val: "嬰幼兒(0-3歲)", label: "嬰幼兒 (0-3歲)" },
-    { re: /(幼兒|幼稚園|幼兒園|學齡前|3-6歲|3到6歲)/g, val: "幼兒(3-6歲)", label: "幼兒 (3-6歲)" },
-    { re: /(國小|小學|小學生|低年級|中年級|高年級|兒童|小朋友|小孩|6-12歲)/g, val: "兒童(6-12歲)", label: "兒童／國小 (6-12歲)" },
-    { re: /(國中|國中生|高中|高中生|青少年|中學)/g, val: "青少年", label: "青少年" },
-    { re: /(大人|成人|大人看)/g, val: "成人(一般)", label: "成人 (一般)" },
+    { re: /(嬰幼兒|寶寶|0-3歲|0到3歲)/g, val: "0-3" },
+    { re: /(幼兒園|幼稚園|幼兒|學齡前|3-6歲|3到6歲)/g, val: "3-6" },
+    { re: /(國小|小學)?低年級/g, val: "6-8" },
+    { re: /(國小|小學)?中年級/g, val: "8-10" },
+    { re: /(國小|小學)?高年級/g, val: "10-12" },
+    { re: /(國小生|小學生|國小|小學|兒童|小朋友|小孩|6-12歲)/g, val: "6-12" },
+    { re: /(國中生|國中)/g, val: "12-15" },
+    { re: /(高中生|高中)/g, val: "15-18" },
+    { re: /(青少年|中學生|中學)/g, val: "12-18" },
+    { re: /(大人看|大人|成人)/g, val: "成人(一般)" },
   ];
   for (const r of ageRules) {
     if (r.re.test(text)) {
       parsed.age = r.val;
-      parsed.notes.push(`年齡「${r.label}」`);
+      parsed.notes.push(`年齡「${AGE_LABELS[r.val]}」`);
       text = text.replace(r.re, " ");
       break;
     }
@@ -293,10 +350,9 @@ function renderSmartBanner(total) {
 
   // Offer 1-click age relaxation when kid results are scarce
   let relaxBtn = "";
-  if (total < 8 && (state.age === "兒童(6-12歲)" || state.age === "幼兒(3-6歲),兒童(6-12歲)")) {
-    relaxBtn = `<button class="smart-relax-btn" id="relaxAgeBtn">放寬為「國小＋青少年」普遍級看看 →</button>`;
-  } else if (total < 8 && state.age === "兒童(6-12歲),青少年") {
-    relaxBtn = `<button class="smart-relax-btn" id="relaxAllAgeBtn">放寬為「不限年齡」普遍級看看 →</button>`;
+  const relaxTo = AGE_RELAX[state.age];
+  if (total < 8 && relaxTo !== undefined) {
+    relaxBtn = `<button class="smart-relax-btn" id="relaxAgeBtn">放寬為「${AGE_LABELS[relaxTo] || "不限年齡"}」看看 →</button>`;
   }
 
   if (!parts.length && !relaxBtn) {
@@ -310,18 +366,10 @@ function renderSmartBanner(total) {
   const rb = document.getElementById("relaxAgeBtn");
   if (rb) {
     rb.addEventListener("click", () => {
-      state.age = "兒童(6-12歲),青少年";
-      state.parsedSummary = state.parsedSummary.map((n) => (n.startsWith("年齡") ? "年齡「國小＋青少年」" : n));
-      state.page = 1;
-      syncControlsFromState();
-      loadBooks();
-    });
-  }
-  const rab = document.getElementById("relaxAllAgeBtn");
-  if (rab) {
-    rab.addEventListener("click", () => {
-      state.age = "";
-      state.parsedSummary = state.parsedSummary.filter((n) => !n.startsWith("年齡"));
+      state.age = relaxTo;
+      state.parsedSummary = relaxTo
+        ? state.parsedSummary.map((n) => (n.startsWith("年齡") ? `年齡「${AGE_LABELS[relaxTo]}」` : n))
+        : state.parsedSummary.filter((n) => !n.startsWith("年齡"));
       state.page = 1;
       syncControlsFromState();
       loadBooks();
@@ -352,7 +400,7 @@ function applyPreset(name) {
   state.activePreset = name === "reset" ? "" : name;
 
   if (name === "kid_comics") {
-    state.age = "幼兒(3-6歲),兒童(6-12歲)";
+    state.age = "3-12";
     state.category = "漫畫書";
     state.sort = "moc_first";
   } else if (name === "moc_all") {
@@ -367,13 +415,13 @@ function applyPreset(name) {
     state.sort = "date_desc";
   } else if (name === "openbook_kids") {
     state.award = "Openbook";
-    state.age = "兒童(6-12歲),青少年";
+    state.age = "6-18";
     state.sort = "date_desc";
   } else if (name === "toddler") {
-    state.age = "幼兒(3-6歲)";
+    state.age = "0-6";
     state.sort = "moc_first";
   } else if (name === "teen_comics") {
-    state.age = "青少年";
+    state.age = "12-18";
     state.category = "漫畫書";
     state.media_type = "圖書";
   } else if (name === "latest_print") {
@@ -519,7 +567,7 @@ function openModal(book, cardEl) {
   if (book.award_tag) badges.push(`<span class="badge badge-award">🏅 ${escHtml(book.award_tag)}</span>`);
   if (book.is_moc_star) badges.push(`<span class="badge badge-moc">⭐ 文化部精選之星 (${escHtml(book.moc_edition)})</span>`);
   else if (book.is_moc) badges.push(`<span class="badge badge-moc">🌟 文化部讀物選介 (${escHtml(book.moc_edition)})</span>`);
-  if (book.age_group) badges.push(`<span class="badge ${getAgeBadgeClass(book.age_group)}">${escHtml(book.age_group)}</span>`);
+  badges.push(buildAgeBadge(book));
   if (book.category) badges.push(`<span class="badge badge-cat">${escHtml(book.category)}</span>`);
   if (book.media_type && book.media_type !== "圖書") badges.push(`<span class="badge badge-ebook">${escHtml(book.media_type)}</span>`);
   els.modalBadges.innerHTML = badges.join("");
@@ -535,6 +583,7 @@ function openModal(book, cardEl) {
     <div><strong>ISBN：</strong><code>${escHtml(book.isbn)}</code></div>
     <div><strong>定價：</strong>${book.price > 0 ? `NT$${book.price}` : "—"}</div>
     <div><strong>分級／形式：</strong>${escHtml(book.rating)} / ${escHtml(book.media_type)}</div>
+    ${buildAgeMeta(book)}
     ${book.moc_ages ? `<div><strong>文化部細分年齡：</strong>${escHtml(book.moc_ages)}</div>` : ""}
     ${book.subject ? `<div><strong>主題類別：</strong>${escHtml(book.subject)}</div>` : ""}
     <div><strong>書目來源：</strong>${escHtml(formatDataSource(book.source))}${book.award_tag ? ` / ${escHtml(book.award_tag)}` : ""}</div>
@@ -651,9 +700,9 @@ function renderShelfRow(container, books, autoEnrich = false) {
 async function loadHomeShelves() {
   try {
     const [obRes, mocRes, latestRes] = await Promise.all([
-      fetch("/api/books?award=Openbook&no_count=1&sort=date_desc&limit=5").then((r) => r.json()),
-      fetch("/api/books?moc_star=1&has_cover=1&no_count=1&sort=date_desc&limit=5").then((r) => r.json()),
-      fetch("/api/books?media_type=%E5%9C%96%E6%9B%B8&safe=1&hide_exam=1&published_only=1&no_count=1&sort=date_desc&limit=10").then((r) => r.json()),
+      fetch(`/api/books?v=${API_VERSION}&award=Openbook&no_count=1&sort=date_desc&limit=5`).then((r) => r.json()),
+      fetch(`/api/books?v=${API_VERSION}&moc_star=1&has_cover=1&no_count=1&sort=date_desc&limit=5`).then((r) => r.json()),
+      fetch(`/api/books?v=${API_VERSION}&media_type=%E5%9C%96%E6%9B%B8&safe=1&hide_exam=1&published_only=1&no_count=1&sort=date_desc&limit=10`).then((r) => r.json()),
     ]);
     if (obRes.error || mocRes.error || latestRes.error) {
       els.homeShelves.hidden = true;
@@ -673,7 +722,7 @@ async function loadBooks(allowAutoRelax = false) {
   }
   els.bookGrid.innerHTML = `<div class="empty-state">正在查詢書庫…</div>`;
 
-  const params = new URLSearchParams();
+  const params = new URLSearchParams({ v: API_VERSION });
   if (state.q) params.set("q", state.q);
   if (state.topicTerms) {
     params.set("topic", state.topicTerms);
@@ -757,7 +806,7 @@ async function loadBooks(allowAutoRelax = false) {
       if (book.award_tag) badges.push(`<span class="badge badge-award">🏅 ${escHtml(book.award_tag)}</span>`);
       if (book.is_moc_star) badges.push(`<span class="badge badge-moc">⭐ 精選之星</span>`);
       else if (book.is_moc) badges.push(`<span class="badge badge-moc">🌟 文化部推薦</span>`);
-      if (book.age_group) badges.push(`<span class="badge ${getAgeBadgeClass(book.age_group)}">${escHtml(book.age_group)}</span>`);
+      badges.push(buildAgeBadge(book));
       if (book.category) badges.push(`<span class="badge badge-cat">${escHtml(book.category)}</span>`);
       if (book.media_type && book.media_type !== "圖書") badges.push(`<span class="badge badge-ebook">電子書</span>`);
 

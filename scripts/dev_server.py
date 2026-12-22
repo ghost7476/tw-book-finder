@@ -6,6 +6,7 @@ endpoints as Cloudflare Pages Functions (functions/api/), backed by local data/b
 
 import json
 import math
+import re
 import sqlite3
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -27,6 +28,26 @@ def get_conn():
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
+
+
+NCL_AGE_GROUPS = [("嬰幼兒(0-3歲)", 0, 3), ("幼兒(3-6歲)", 3, 6), ("兒童(6-12歲)", 6, 12), ("青少年", 12, 18)]
+
+
+def age_condition(token: str) -> tuple[str, list]:
+    """Mirror of ageCondition() in functions/api/books.js."""
+    m = re.fullmatch(r"(\d{1,2})-(\d{1,2})", token)
+    if not m:
+        return "age_group = ?", [token]
+    lo, hi = int(m[1]), int(m[2])
+    groups = [name for name, a, b in NCL_AGE_GROUPS if a < hi and b > lo]
+    checked = "(age_confidence IN ('high', 'medium') AND age_min < ? AND age_max > ?)"
+    if not groups:
+        return checked, [hi, lo]
+    marks = ",".join("?" for _ in groups)
+    return (
+        f"({checked} OR (age_confidence NOT IN ('high', 'medium') AND age_group IN ({marks})))",
+        [hi, lo, *groups],
+    )
 
 
 class BookFinderHandler(SimpleHTTPRequestHandler):
@@ -138,13 +159,11 @@ class BookFinderHandler(SimpleHTTPRequestHandler):
             where.append("award_tag LIKE ?")
             binds.append(f"%{award}%")
         if age:
-            ages = [s.strip() for s in age.split(",") if s.strip()]
-            if len(ages) == 1:
-                where.append("age_group = ?")
-                binds.append(ages[0])
-            elif ages:
-                where.append(f"age_group IN ({','.join('?' for _ in ages)})")
-                binds.extend(ages)
+            conds = [age_condition(s.strip()) for s in age.split(",") if s.strip()][:8]
+            if conds:
+                where.append(f"({' OR '.join(sql for sql, _ in conds)})")
+                for _, values in conds:
+                    binds.extend(values)
         if category:
             cats = [s.strip() for s in category.split(",") if s.strip()]
             if len(cats) == 1:
@@ -201,7 +220,8 @@ class BookFinderHandler(SimpleHTTPRequestHandler):
                 f"""SELECT isbn, title, author, publisher, pub_date, pub_year, age_group, rating,
                            category, subject, media_type, price, keywords, summary,
                            is_moc, is_moc_star, moc_edition, moc_ages, source,
-                           cover_url, enriched_at, award_tag, external_url
+                           cover_url, enriched_at, award_tag, external_url,
+                           age_min, age_max, age_source, age_confidence
                     FROM books
                     {where_sql}
                     {order_sql}

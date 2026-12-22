@@ -25,7 +25,12 @@ CREATE TABLE IF NOT EXISTS books (
     award_tag TEXT DEFAULT '',         -- e.g. 'Openbook童書', 'Openbook好書獎', '金漫獎'
     external_url TEXT DEFAULT '',      -- Optional link to official award review page
     is_safe INTEGER DEFAULT 1,         -- Pre-computed: 0 if 限制級 or unsafe keywords
-    is_exam INTEGER DEFAULT 0          -- Pre-computed: 1 if 考試/教科書/學術書/題庫
+    is_exam INTEGER DEFAULT 0,         -- Pre-computed: 1 if 考試/教科書/學術書/題庫
+    age_min INTEGER,                   -- 適讀年齡下限（歲）；查過但無法判斷時為 NULL
+    age_max INTEGER,                   -- 適讀年齡上限（歲）
+    age_source TEXT DEFAULT '',        -- moc=文化部評審 / ai=AI 推估 / web=上網查證
+    age_confidence TEXT DEFAULT '',    -- high / medium / low
+    age_checked_at TEXT DEFAULT ''     -- 查核日期；空字串 = 還沒查過
 );
 
 CREATE INDEX IF NOT EXISTS idx_books_default_browse ON books(is_safe, is_exam, is_moc_star DESC, is_moc DESC, pub_date DESC);
