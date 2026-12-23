@@ -98,7 +98,7 @@ function escHtml(str) {
 }
 
 // Bump when the shape of /api/books items changes, so 24h edge-cached responses are not reused
-const API_VERSION = "6";
+const API_VERSION = "7";
 
 const AGE_LABELS = {
   "0-3": "嬰幼兒 (0-3歲)",
