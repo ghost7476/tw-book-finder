@@ -23,13 +23,9 @@
   <main class="container">
     <!-- Quick Presets -->
     <section class="presets" aria-label="快速情境篩選">
-      <button class="preset-btn" data-preset="kid_comics">🧒 適合小孩看的漫畫</button>
-      <button class="preset-btn" data-preset="moc_all">🌟 文化部精選兒少好書</button>
+      <button class="preset-btn" data-preset="moc_all">🌟 文化部精選好書</button>
       <button class="preset-btn" data-preset="moc_star">⭐ 文化部精選之星</button>
       <button class="preset-btn" data-preset="openbook_all">🏅 Openbook 歷年好書獎</button>
-      <button class="preset-btn" data-preset="openbook_kids">🎈 Openbook 童書／青少年</button>
-      <button class="preset-btn" data-preset="toddler">🎨 幼兒繪本讀物 (0-6歲)</button>
-      <button class="preset-btn" data-preset="teen_comics">📖 青少年普遍級漫畫</button>
       <button class="preset-btn preset-reset" data-preset="reset">↺ 重設篩選</button>
     </section>
 
@@ -39,7 +35,7 @@
         <input
           type="search"
           id="qInput"
-          placeholder="試試自然輸入：「2025 國小武俠漫畫」、「2024之後 恐龍繪本」、「劍尊歸來」或書名/作者/ISBN…"
+          placeholder="試試自然輸入：「8歲 恐龍繪本」、「2025 國小武俠漫畫」、「劍尊歸來」或書名/作者/ISBN…"
           autocomplete="off"
         />
         <button id="searchBtn" class="btn-primary">智慧搜尋</button>
@@ -65,20 +61,20 @@
           <select id="ageSelect">
             <option value="">全部年齡層</option>
             <optgroup label="細分年齡">
-              <option value="0-3">嬰幼兒 (0-3歲)</option>
-              <option value="3-6">幼兒園 (3-6歲)</option>
-              <option value="6-8">小一、小二 (6-8歲)</option>
-              <option value="8-10">小三、小四 (8-10歲)</option>
-              <option value="10-12">小五、小六 (10-12歲)</option>
-              <option value="12-15">國中 (12-15歲)</option>
-              <option value="15-18">高中 (15-18歲)</option>
+              <option value="0-3">0–3 歲</option>
+              <option value="3-6">3–6 歲（幼兒園）</option>
+              <option value="6-8">6–8 歲（小一、小二）</option>
+              <option value="8-10">8–10 歲（小三、小四）</option>
+              <option value="10-12">10–12 歲（小五、小六）</option>
+              <option value="12-15">12–15 歲（國中）</option>
+              <option value="15-18">15–18 歲（高中）</option>
             </optgroup>
             <optgroup label="合併範圍">
-              <option value="0-6">學齡前 (0-6歲)</option>
-              <option value="6-12">國小全部 (6-12歲)</option>
-              <option value="3-12">幼兒園＋國小 (3-12歲)</option>
-              <option value="6-18">國小＋青少年 (6-18歲)</option>
-              <option value="12-18">青少年 (12-18歲)</option>
+              <option value="0-6">0–6 歲（上小學前）</option>
+              <option value="6-12">6–12 歲（國小）</option>
+              <option value="3-12">3–12 歲（幼兒園到國小）</option>
+              <option value="6-18">6–18 歲（國小到高中）</option>
+              <option value="12-18">12–18 歲（國中到高中）</option>
             </optgroup>
             <optgroup label="成人">
               <option value="成人(一般)">成人 (一般)</option>
@@ -237,7 +233,7 @@
       </div>
       <div class="footer-note">
         <strong>🎯 適讀年齡怎麼來的？</strong><br />
-        標示「文化部」的年齡來自「中小學生讀物選介」評審建議；標示「AI 推估」的年齡由 AI 依書名、作者、主題與頁數推估，並未閱讀書籍內容，僅供參考。尚未查核或可信度較低的書，沿用國家圖書館的「適讀對象」分級。
+        標示「文化部」的年齡來自「中小學生讀物選介」評審建議；標示「AI 推估」的年齡由 AI 依書名、作者、主題與頁數推估，並未閱讀書籍內容，僅供參考。尚未查核或可信度較低的書，沿用國家圖書館的「適讀對象」分級，並換算成對應的歲數（標示「國圖」）。
         <br /><br />
         <strong>📅 為什麼完整書目從 2024 年起算，2023 年以前較少？</strong><br />
         國家圖書館「免帳號公開下載」的開放資料 CSV 檔案自 <strong>2024 年 1 月</strong>起提供（2023 年以前之歷史批次檔僅限圖書館與出版機構以書面用印申請帳號下載）。因此本站 2024 年起收錄全台灣完整新書書目（每月自動增量更新），2020–2023 年則優先收錄歷屆 Openbook 好書獎得獎精選書單。
@@ -250,6 +246,6 @@
     </div>
   </footer>
 
-  <script src="/app.js?v=18"></script>
+  <script src="/app.js?v=19"></script>
 </body>
 </html>

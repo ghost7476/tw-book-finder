@@ -101,18 +101,49 @@ function escHtml(str) {
 const API_VERSION = "7";
 
 const AGE_LABELS = {
-  "0-3": "嬰幼兒 (0-3歲)",
-  "3-6": "幼兒園 (3-6歲)",
-  "6-8": "小一、小二 (6-8歲)",
-  "8-10": "小三、小四 (8-10歲)",
-  "10-12": "小五、小六 (10-12歲)",
-  "12-15": "國中 (12-15歲)",
-  "15-18": "高中 (15-18歲)",
-  "6-12": "國小全部 (6-12歲)",
-  "6-18": "國小＋青少年 (6-18歲)",
-  "12-18": "青少年 (12-18歲)",
+  "0-3": "0–3 歲",
+  "3-6": "3–6 歲（幼兒園）",
+  "6-8": "6–8 歲（小一、小二）",
+  "8-10": "8–10 歲（小三、小四）",
+  "10-12": "10–12 歲（小五、小六）",
+  "12-15": "12–15 歲（國中）",
+  "15-18": "15–18 歲（高中）",
+  "0-6": "0–6 歲（上小學前）",
+  "6-12": "6–12 歲（國小）",
+  "3-12": "3–12 歲（幼兒園到國小）",
+  "6-18": "6–18 歲（國小到高中）",
+  "12-18": "12–18 歲（國中到高中）",
   "成人(一般)": "成人 (一般)",
+  "成人(學術)": "成人 (學術)",
 };
+
+// NCL's coarse groups shown as explicit ages (same ranges as NCL_AGE_GROUPS in functions/api/books.js)
+const NCL_AGE_LABELS = {
+  "嬰幼兒(0-3歲)": "0–3 歲",
+  "幼兒(3-6歲)": "3–6 歲",
+  "兒童(6-12歲)": "6–12 歲",
+  "青少年": "12–18 歲",
+};
+
+// Words that mean different ages to different people: never turned into an age filter
+const VAGUE_AGE_WORDS = /小朋友|小孩子?|孩子|孩童|兒童(?!讀物)|兒少|嬰幼兒|幼兒(?!園)|寶寶|青少年/g;
+
+// "8歲", "6-8歲", "10到12歲" → one of the age filter values, or null when none fits
+function parseExplicitAge(text) {
+  const range = text.match(/(\d{1,2})\s*歲?\s*(?:[-–~～至到])\s*(\d{1,2})\s*歲/);
+  if (range) {
+    const val = `${Number(range[1])}-${Number(range[2])}`;
+    return AGE_LABELS[val] ? { val, match: range[0] } : null;
+  }
+  const single = text.match(/(\d{1,2})\s*歲(?!\s*以[上下])/);
+  if (!single) return null;
+  const n = Number(single[1]);
+  const val = ["0-3", "3-6", "6-8", "8-10", "10-12", "12-15", "15-18"].find((v) => {
+    const [lo, hi] = v.split("-").map(Number);
+    return n >= lo && n < hi;
+  });
+  return val ? { val, match: single[0] } : null;
+}
 
 // Next wider age filter to offer when results are scarce ("" = no age limit)
 const AGE_RELAX = { "6-8": "6-12", "8-10": "6-12", "10-12": "6-12", "6-12": "6-18", "3-12": "6-18", "6-18": "" };
@@ -134,7 +165,9 @@ function buildAgeBadge(book) {
     return `<span class="badge ${cls}">適讀 ${escHtml(checked.range)}・${escHtml(checked.source)}</span>`;
   }
   if (!book.age_group) return "";
-  return `<span class="badge ${getAgeBadgeClass(book.age_group)}">${escHtml(book.age_group)}</span>`;
+  const nclAge = NCL_AGE_LABELS[book.age_group];
+  const label = nclAge ? `適讀 ${nclAge}・國圖` : book.age_group;
+  return `<span class="badge ${getAgeBadgeClass(book.age_group)}">${escHtml(label)}</span>`;
 }
 
 function buildAgeMeta(book) {
@@ -146,7 +179,7 @@ function buildAgeMeta(book) {
       : book.age_source === "moc" ? "文化部評審建議" : checked.source;
     rows.push(`<div><strong>適讀年齡：</strong>${escHtml(checked.range)}（${escHtml(note)}）</div>`);
   }
-  if (book.age_group) rows.push(`<div><strong>國圖適讀對象：</strong>${escHtml(book.age_group)}</div>`);
+  if (book.age_group) rows.push(`<div><strong>國圖適讀對象：</strong>${escHtml(NCL_AGE_LABELS[book.age_group] || book.age_group)}</div>`);
   return rows.join("");
 }
 
@@ -269,24 +302,37 @@ function parseNaturalQuery(raw) {
 
   // 1. Detect age intent
   const ageRules = [
-    { re: /(嬰幼兒|寶寶|0-3歲|0到3歲)/g, val: "0-3" },
-    { re: /(幼兒園|幼稚園|幼兒|學齡前|3-6歲|3到6歲)/g, val: "3-6" },
+    { re: /(幼兒園|幼稚園)/g, val: "3-6" },
+    { re: /學齡前/g, val: "0-6" },
     { re: /(國小|小學)?低年級/g, val: "6-8" },
     { re: /(國小|小學)?中年級/g, val: "8-10" },
     { re: /(國小|小學)?高年級/g, val: "10-12" },
-    { re: /(國小生|小學生|國小|小學|兒童|小朋友|小孩|6-12歲)/g, val: "6-12" },
+    { re: /(國小生|小學生|國小|小學)/g, val: "6-12" },
     { re: /(國中生|國中)/g, val: "12-15" },
     { re: /(高中生|高中)/g, val: "15-18" },
-    { re: /(青少年|中學生|中學)/g, val: "12-18" },
+    { re: /(中學生|中學)/g, val: "12-18" },
     { re: /(大人看|大人|成人)/g, val: "成人(一般)" },
   ];
+  const explicit = parseExplicitAge(text);
+  if (explicit) {
+    parsed.age = explicit.val;
+    parsed.notes.push(`年齡「${AGE_LABELS[explicit.val]}」`);
+    text = text.replace(explicit.match, " ");
+  }
   for (const r of ageRules) {
+    if (parsed.age) break;
     if (r.re.test(text)) {
       parsed.age = r.val;
       parsed.notes.push(`年齡「${AGE_LABELS[r.val]}」`);
       text = text.replace(r.re, " ");
       break;
     }
+  }
+
+  const vague = text.match(VAGUE_AGE_WORDS);
+  if (vague) {
+    text = text.replace(VAGUE_AGE_WORDS, " ");
+    if (!parsed.age) parsed.notes.push(`「${vague[0]}」沒有明確歲數，請用「適讀年齡層」選擇`);
   }
 
   // 2. Detect category intent
@@ -400,11 +446,7 @@ function applyPreset(name) {
   state.award = "";
   state.activePreset = name === "reset" ? "" : name;
 
-  if (name === "kid_comics") {
-    state.age = "3-12";
-    state.category = "漫畫書";
-    state.sort = "moc_first";
-  } else if (name === "moc_all") {
+  if (name === "moc_all") {
     state.moc_only = true;
     state.sort = "moc_first";
   } else if (name === "moc_star") {
@@ -414,17 +456,6 @@ function applyPreset(name) {
   } else if (name === "openbook_all") {
     state.award = "Openbook";
     state.sort = "date_desc";
-  } else if (name === "openbook_kids") {
-    state.award = "Openbook";
-    state.age = "6-18";
-    state.sort = "date_desc";
-  } else if (name === "toddler") {
-    state.age = "0-6";
-    state.sort = "moc_first";
-  } else if (name === "teen_comics") {
-    state.age = "12-18";
-    state.category = "漫畫書";
-    state.media_type = "圖書";
   } else if (name === "latest_print") {
     state.media_type = "圖書";
     state.sort = "date_desc";
