@@ -83,7 +83,8 @@ export async function onRequestGet({ request, env, waitUntil }) {
     binds.push(maxPubDate);
   }
   if (award) {
-    where.push("award_tag LIKE ?");
+    // award_tag > '' lets idx_books_award_browse skip the 150k books without an award
+    where.push("award_tag > '' AND award_tag LIKE ?");
     binds.push(`%${award}%`);
   }
   if (age) {
