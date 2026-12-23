@@ -71,6 +71,10 @@ python scripts/dev_server.py
 - `CLOUDFLARE_API_TOKEN`（需具備 `Account > D1 > Edit` 權限）
 - `CLOUDFLARE_ACCOUNT_ID`（你的 Cloudflare Account ID）
 
+## 首頁「今天看什麼書」
+
+書單是 `public/picks/` 裡的靜態檔，不會用到 D1 讀取額度。只收文化部或 Openbook 評選、同時有封面和簡介的書，每天依序換 6 本。文化部網站有時會擋外站嵌入書封，所以書單改用 Google 圖書的封面，Google 也沒有的就不收。封面、簡介或年齡更新後，執行 `python scripts/build_picks.py` 再部署。
+
 ## 適讀年齡查核
 
 國圖的「適讀對象」級距太粗，因此另外用 `age_min`、`age_max`、`age_source`、`age_confidence` 記錄較細的適讀年齡。`age_checked_at` 為空字串代表**還沒查過**，每月同步進來的新書會自動是這個狀態。

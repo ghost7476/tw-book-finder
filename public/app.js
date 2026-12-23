@@ -58,6 +58,10 @@ const els = {
   latestShelf: document.getElementById("latestShelf"),
   moreRecommendedBtn: document.getElementById("moreRecommendedBtn"),
   moreLatestBtn: document.getElementById("moreLatestBtn"),
+  dailyPicks: document.getElementById("dailyPicks"),
+  pickTabs: document.getElementById("pickTabs"),
+  pickGrid: document.getElementById("pickGrid"),
+  results: document.getElementById("results"),
   resultCount: document.getElementById("resultCount"),
   bookGrid: document.getElementById("bookGrid"),
   topPager: document.getElementById("topPager"),
@@ -695,6 +699,9 @@ function isDefaultLanding() {
     !state.moc_star &&
     !state.has_cover &&
     !state.award &&
+    state.safe &&
+    state.hide_exam &&
+    state.sort === "moc_first" &&
     state.page === 1
   );
 }
@@ -752,9 +759,85 @@ async function loadHomeShelves() {
   }
 }
 
+function buildBookCard(book) {
+  const card = document.createElement("article");
+  card.className = `book-card${book.is_moc ? " is-moc" : ""}`;
+  const links = externalLinks(book.isbn, book.title, book.publisher);
+
+  const badges = [];
+  if (book.award_tag) badges.push(`<span class="badge badge-award">🏅 ${escHtml(book.award_tag)}</span>`);
+  if (book.is_moc_star) badges.push(`<span class="badge badge-moc">⭐ 精選之星</span>`);
+  else if (book.is_moc) badges.push(`<span class="badge badge-moc">🌟 文化部推薦</span>`);
+  badges.push(buildAgeBadge(book));
+  if (book.category) badges.push(`<span class="badge badge-cat">${escHtml(book.category)}</span>`);
+  if (book.media_type && book.media_type !== "圖書") badges.push(`<span class="badge badge-ebook">電子書</span>`);
+
+  card.innerHTML = `
+    <div class="card-main">
+      ${buildCoverHtml(book)}
+      <div class="card-body">
+        <div class="badges">${badges.join("")}</div>
+        <h3 class="book-title">${escHtml(book.title)}</h3>
+        <div class="book-meta">
+          <span>${escHtml(book.author || "作者未標示")}</span>
+          <span>${escHtml(book.publisher || "—")} · ${escHtml(book.pub_date || "—")}${book.price > 0 ? ` · NT$${book.price}` : ""}</span>
+        </div>
+      </div>
+    </div>
+    ${book.summary ? `<div class="book-summary">${escHtml(book.summary)}</div>` : ""}
+    <div class="card-actions">
+      <a class="link-btn" href="${links.books}" target="_blank" rel="noopener">博客來</a>
+      <a class="link-btn" href="${links.nbinet}" target="_blank" rel="noopener">全國圖書館</a>
+      <a class="link-btn" href="${links.tpml}" target="_blank" rel="noopener">北市圖</a>
+      <a class="link-btn" href="${links.google}" target="_blank" rel="noopener">Google</a>
+      <button class="link-btn detail-btn">詳情</button>
+    </div>
+  `;
+
+  attachCoverFallback(card, book);
+  card.querySelector(".book-cover").addEventListener("click", () => openModal(book, card));
+  card.querySelector(".book-title").addEventListener("click", () => openModal(book, card));
+  card.querySelector(".detail-btn").addEventListener("click", () => openModal(book, card));
+  return card;
+}
+
+// 「今天看什麼書」: each day shows the next PICKS_PER_DAY books of a pre-shuffled static list
+const PICKS_PER_DAY = 6;
+let pickAge = "6-9";
+try {
+  const saved = localStorage.getItem("pickAge");
+  if (els.pickTabs.querySelector(`[data-age="${saved}"]`)) pickAge = saved;
+} catch {}
+
+async function loadDailyPicks(age) {
+  pickAge = age;
+  els.pickTabs.querySelectorAll("button").forEach((btn) => {
+    const on = btn.dataset.age === age;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-pressed", String(on));
+  });
+  try {
+    const res = await fetch(`/picks/${age}.json`);
+    if (!res.ok) throw new Error(res.status);
+    const books = await res.json();
+    if (pickAge !== age) return;
+    const day = Math.floor((Date.now() + 8 * 3600 * 1000) / 86400000); // Taiwan date
+    const start = day * PICKS_PER_DAY;
+    const today = Array.from({ length: Math.min(PICKS_PER_DAY, books.length) }, (_, i) => books[(start + i) % books.length]);
+    els.pickGrid.replaceChildren(...today.map(buildBookCard));
+  } catch {
+    if (pickAge === age) els.pickGrid.innerHTML = `<div class="empty-state">暫時無法載入推薦書單，請稍後再試。</div>`;
+  }
+}
+
 async function loadBooks(allowAutoRelax = false) {
-  if (els.homeShelves) {
-    els.homeShelves.hidden = !isDefaultLanding();
+  const landing = isDefaultLanding();
+  els.homeShelves.hidden = !landing;
+  els.dailyPicks.hidden = !landing;
+  els.results.hidden = landing;
+  if (landing) {
+    els.smartBanner.hidden = true;
+    return;
   }
   els.bookGrid.innerHTML = `<div class="empty-state">正在查詢書庫…</div>`;
 
@@ -788,6 +871,7 @@ async function loadBooks(allowAutoRelax = false) {
   try {
     const res = await fetch(`/api/books?${params.toString()}`);
     const data = await res.json();
+    if (isDefaultLanding()) return; // reset while this search was still loading
     if (data.error) throw new Error(data.error);
 
     // If user typed a specific search query and got 0 results due to stale filters, auto-relax and retry once
@@ -834,45 +918,7 @@ async function loadBooks(allowAutoRelax = false) {
     const enrichQueue = [];
     const renderToken = ++currentRenderToken;
     data.items.forEach((book) => {
-      const card = document.createElement("article");
-      card.className = `book-card${book.is_moc ? " is-moc" : ""}`;
-      const links = externalLinks(book.isbn, book.title, book.publisher);
-
-      const badges = [];
-      if (book.award_tag) badges.push(`<span class="badge badge-award">🏅 ${escHtml(book.award_tag)}</span>`);
-      if (book.is_moc_star) badges.push(`<span class="badge badge-moc">⭐ 精選之星</span>`);
-      else if (book.is_moc) badges.push(`<span class="badge badge-moc">🌟 文化部推薦</span>`);
-      badges.push(buildAgeBadge(book));
-      if (book.category) badges.push(`<span class="badge badge-cat">${escHtml(book.category)}</span>`);
-      if (book.media_type && book.media_type !== "圖書") badges.push(`<span class="badge badge-ebook">電子書</span>`);
-
-      card.innerHTML = `
-        <div class="card-main">
-          ${buildCoverHtml(book)}
-          <div class="card-body">
-            <div class="badges">${badges.join("")}</div>
-            <h3 class="book-title">${escHtml(book.title)}</h3>
-            <div class="book-meta">
-              <span>${escHtml(book.author || "作者未標示")}</span>
-              <span>${escHtml(book.publisher || "—")} · ${escHtml(book.pub_date || "—")}${book.price > 0 ? ` · NT$${book.price}` : ""}</span>
-              ${book.moc_ages ? `<span>📌 適讀：${escHtml(book.moc_ages)}</span>` : ""}
-            </div>
-          </div>
-        </div>
-        ${book.summary ? `<div class="book-summary">${escHtml(book.summary)}</div>` : ""}
-        <div class="card-actions">
-          <a class="link-btn" href="${links.books}" target="_blank" rel="noopener">博客來</a>
-          <a class="link-btn" href="${links.nbinet}" target="_blank" rel="noopener">全國圖書館</a>
-          <a class="link-btn" href="${links.tpml}" target="_blank" rel="noopener">北市圖</a>
-          <a class="link-btn" href="${links.google}" target="_blank" rel="noopener">Google</a>
-          <button class="link-btn detail-btn">詳情</button>
-        </div>
-      `;
-
-      attachCoverFallback(card, book);
-      card.querySelector(".book-cover").addEventListener("click", () => openModal(book, card));
-      card.querySelector(".book-title").addEventListener("click", () => openModal(book, card));
-      card.querySelector(".detail-btn").addEventListener("click", () => openModal(book, card));
+      const card = buildBookCard(book);
       if (!book.enriched_at && !book.cover_url) {
         enrichQueue.push({ book, card });
       }
@@ -1017,8 +1063,18 @@ if (els.moreLatestBtn) {
   });
 }
 
+els.pickTabs.addEventListener("click", (e) => {
+  const age = e.target.dataset.age;
+  if (!age) return;
+  try {
+    localStorage.setItem("pickAge", age);
+  } catch {}
+  loadDailyPicks(age);
+});
+
 // Init
 syncControlsFromState();
 loadStats();
 loadHomeShelves();
+loadDailyPicks(pickAge);
 loadBooks();
