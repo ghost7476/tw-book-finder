@@ -105,52 +105,52 @@ function escHtml(str) {
 const API_VERSION = "9";
 
 const AGE_LABELS = {
-  "0-3": "0–3 歲",
-  "3-6": "3–6 歲（幼兒園）",
-  "6-8": "6–8 歲（小一、小二）",
-  "8-10": "8–10 歲（小三、小四）",
-  "10-12": "10–12 歲（小五、小六）",
-  "12-15": "12–15 歲（國中）",
-  "15-18": "15–18 歲（高中）",
-  "0-6": "0–6 歲（上小學前）",
-  "6-12": "6–12 歲（國小）",
-  "3-12": "3–12 歲（幼兒園到國小）",
-  "6-18": "6–18 歲（國小到高中）",
-  "12-18": "12–18 歲（國中到高中）",
-  "成人(一般)": "成人 (一般)",
-  "成人(學術)": "成人 (學術)",
+  "0-3": "3 歲以下",
+  "0-6": "6 歲以下",
+  "6-8": "國小低年級（6–8 歲）",
+  "8-10": "國小中年級（8–10 歲）",
+  "10-12": "國小高年級（10–12 歲）",
+  "6-12": "國小全部（6–12 歲）",
+  "12-15": "國中（12–15 歲）",
+  "15-18": "高中（15–18 歲）",
+  "12-18": "國高中全部（12–18 歲）",
+  "成人(一般)": "成人（一般）",
+  "成人(學術)": "成人（學術）",
 };
 
 // NCL's coarse groups shown as explicit ages (same ranges as NCL_AGE_GROUPS in functions/api/books.js)
 const NCL_AGE_LABELS = {
-  "嬰幼兒(0-3歲)": "0–3 歲",
+  "嬰幼兒(0-3歲)": "3 歲以下",
   "幼兒(3-6歲)": "3–6 歲",
   "兒童(6-12歲)": "6–12 歲",
-  "青少年": "12–18 歲",
+  "青少年": "12 歲以上",
 };
 
 // Words that mean different ages to different people: never turned into an age filter
 const VAGUE_AGE_WORDS = /小朋友|小孩子?|孩子|孩童|兒童(?!讀物)|兒少|嬰幼兒|幼兒(?!園)|寶寶|青少年/g;
 
-// "8歲", "6-8歲", "10到12歲" → one of the age filter values, or null when none fits
+// "8歲", "6歲以下", "10到12歲" → the narrowest age filter that covers it. val is "" when the range is
+// wider than every filter (e.g. "3-12歲"); null when the text has no usable age.
+const AGE_FILTERS = ["0-3", "6-8", "8-10", "10-12", "12-15", "15-18", "0-6", "6-12", "12-18"];
+
 function parseExplicitAge(text) {
+  const covering = (lo, hi) => AGE_FILTERS.find((v) => {
+    const [a, b] = v.split("-").map(Number);
+    return a <= lo && b >= hi;
+  });
   const range = text.match(/(\d{1,2})\s*歲?\s*(?:[-–~～至到])\s*(\d{1,2})\s*歲/);
-  if (range) {
-    const val = `${Number(range[1])}-${Number(range[2])}`;
-    return AGE_LABELS[val] ? { val, match: range[0] } : null;
-  }
-  const single = text.match(/(\d{1,2})\s*歲(?!\s*以[上下])/);
+  if (range) return { val: covering(Number(range[1]), Number(range[2])) || "", match: range[0] };
+  const below = text.match(/(\d{1,2})\s*歲\s*以下/);
+  if (below) return { val: covering(0, Number(below[1])) || "", match: below[0] };
+  const single = text.match(/(\d{1,2})\s*歲(?!\s*以上)/);
   if (!single) return null;
   const n = Number(single[1]);
-  const val = ["0-3", "3-6", "6-8", "8-10", "10-12", "12-15", "15-18"].find((v) => {
-    const [lo, hi] = v.split("-").map(Number);
-    return n >= lo && n < hi;
-  });
+  const val = covering(n, n + 1);
   return val ? { val, match: single[0] } : null;
 }
 
 // Next wider age filter to offer when results are scarce ("" = no age limit)
-const AGE_RELAX = { "6-8": "6-12", "8-10": "6-12", "10-12": "6-12", "6-12": "6-18", "3-12": "6-18", "6-18": "" };
+const AGE_RELAX = { "6-8": "6-12", "8-10": "6-12", "10-12": "6-12", "6-12": "" };
 
 const AGE_SOURCES = { moc: "文化部", ai: "AI 推估", web: "上網查證" };
 const AGE_CONFIDENCES = { high: "高", medium: "中" };
@@ -158,7 +158,9 @@ const AGE_CONFIDENCES = { high: "高", medium: "中" };
 // Checked age range, or null when it is unknown / low-confidence and age_group should be shown instead
 function getCheckedAge(book) {
   if (!AGE_CONFIDENCES[book.age_confidence] || book.age_min == null || book.age_max == null) return null;
-  const range = book.age_max > 18 ? `${book.age_min} 歲以上` : `${book.age_min}–${book.age_max} 歲`;
+  let range = `${book.age_min}–${book.age_max} 歲`;
+  if (book.age_max >= 18) range = `${book.age_min} 歲以上`;
+  else if (book.age_min === 0) range = `${book.age_max} 歲以下`;
   return { range, source: AGE_SOURCES[book.age_source] || "" };
 }
 
@@ -306,8 +308,7 @@ function parseNaturalQuery(raw) {
 
   // 1. Detect age intent
   const ageRules = [
-    { re: /(幼兒園|幼稚園)/g, val: "3-6" },
-    { re: /學齡前/g, val: "0-6" },
+    { re: /(幼兒園|幼稚園|學齡前)/g, val: "0-6" },
     { re: /(國小|小學)?低年級/g, val: "6-8" },
     { re: /(國小|小學)?中年級/g, val: "8-10" },
     { re: /(國小|小學)?高年級/g, val: "10-12" },
@@ -320,7 +321,8 @@ function parseNaturalQuery(raw) {
   const explicit = parseExplicitAge(text);
   if (explicit) {
     parsed.age = explicit.val;
-    parsed.notes.push(`年齡「${AGE_LABELS[explicit.val]}」`);
+    parsed.anyAge = !explicit.val; // clear an age chosen earlier
+    parsed.notes.push(explicit.val ? `年齡「${AGE_LABELS[explicit.val]}」` : `「${explicit.match}」範圍較廣，未限制年齡`);
     text = text.replace(explicit.match, " ");
   }
   for (const r of ageRules) {
@@ -950,7 +952,7 @@ function onSmartSearch() {
 
   const parsed = parseNaturalQuery(raw);
   if (parsed.notes.length > 0) {
-    if (parsed.age) state.age = parsed.age;
+    if (parsed.age || parsed.anyAge) state.age = parsed.age;
     if (parsed.category) state.category = parsed.category;
     if (parsed.media_type) state.media_type = parsed.media_type;
     if (parsed.year) {

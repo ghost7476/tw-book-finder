@@ -61,26 +61,17 @@
           <span>適讀年齡層</span>
           <select id="ageSelect">
             <option value="">全部年齡層</option>
-            <optgroup label="細分年齡">
-              <option value="0-3">0–3 歲</option>
-              <option value="3-6">3–6 歲（幼兒園）</option>
-              <option value="6-8">6–8 歲（小一、小二）</option>
-              <option value="8-10">8–10 歲（小三、小四）</option>
-              <option value="10-12">10–12 歲（小五、小六）</option>
-              <option value="12-15">12–15 歲（國中）</option>
-              <option value="15-18">15–18 歲（高中）</option>
-            </optgroup>
-            <optgroup label="合併範圍">
-              <option value="0-6">0–6 歲（上小學前）</option>
-              <option value="6-12">6–12 歲（國小）</option>
-              <option value="3-12">3–12 歲（幼兒園到國小）</option>
-              <option value="6-18">6–18 歲（國小到高中）</option>
-              <option value="12-18">12–18 歲（國中到高中）</option>
-            </optgroup>
-            <optgroup label="成人">
-              <option value="成人(一般)">成人 (一般)</option>
-              <option value="成人(學術)">成人 (學術)</option>
-            </optgroup>
+            <option value="0-3">3 歲以下</option>
+            <option value="0-6">6 歲以下</option>
+            <option value="6-8">國小低年級（6–8 歲）</option>
+            <option value="8-10">國小中年級（8–10 歲）</option>
+            <option value="10-12">國小高年級（10–12 歲）</option>
+            <option value="6-12">國小全部（6–12 歲）</option>
+            <option value="12-15">國中（12–15 歲）</option>
+            <option value="15-18">高中（15–18 歲）</option>
+            <option value="12-18">國高中全部（12–18 歲）</option>
+            <option value="成人(一般)">成人（一般）</option>
+            <option value="成人(學術)">成人（學術）</option>
           </select>
         </label>
 
@@ -184,7 +175,7 @@
           <p class="shelf-sub">從文化部與 Openbook 評選的好書中，依年齡每天換一批</p>
         </div>
         <div class="pick-tabs" id="pickTabs" role="group" aria-label="選擇年齡">
-          <button class="pick-tab" data-age="0-6">0–6 歲</button>
+          <button class="pick-tab" data-age="0-6">6 歲以下</button>
           <button class="pick-tab" data-age="6-9">6–9 歲</button>
           <button class="pick-tab" data-age="9-12">9–12 歲</button>
           <button class="pick-tab" data-age="12-18">12–18 歲</button>
@@ -266,6 +257,6 @@
     </div>
   </footer>
 
-  <script src="/app.js?v=24"></script>
+  <script src="/app.js?v=25"></script>
 </body>
 </html>
