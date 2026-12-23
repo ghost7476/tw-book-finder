@@ -97,7 +97,7 @@ function escHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
-// Bump when the shape of /api/books items changes, so 24h edge-cached responses are not reused
+// Bump when the shape of /api/books items changes, so 15-day edge-cached responses are not reused
 const API_VERSION = "8";
 
 const AGE_LABELS = {
@@ -888,8 +888,8 @@ async function loadBooks(allowAutoRelax = false) {
     }
   } catch (err) {
     const msg = String(err.message || err);
-    if (msg.includes("row read limit")) {
-      els.bookGrid.innerHTML = `<div class="empty-state">今日免費資料庫讀取額度已達上限，將於台灣時間 <strong>每日早上 08:00</strong> 自動重置恢復！</div>`;
+    if (/read limit|daily|quota|exceeded/i.test(msg)) {
+      els.bookGrid.innerHTML = `<div class="empty-state">今天的搜尋額度已用完，每天<strong>早上 8 點</strong>恢復，請到時候再來。</div>`;
     } else {
       els.bookGrid.innerHTML = `<div class="empty-state">載入失敗：${escHtml(msg)}</div>`;
     }

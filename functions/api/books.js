@@ -201,7 +201,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
       },
       {
         headers: {
-          "Cache-Control": "public, max-age=3600, s-maxage=86400",
+          "Cache-Control": "public, max-age=3600, s-maxage=1296000",
         },
       }
     );

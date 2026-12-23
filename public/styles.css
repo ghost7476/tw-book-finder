@@ -73,6 +73,13 @@ body {
   font-size: 14.5px;
 }
 
+.quota-note {
+  margin: 8px 0 0;
+  color: var(--muted);
+  max-width: 680px;
+  font-size: 11.5px;
+}
+
 .stats-pill {
   background: var(--surface);
   border: 1px solid var(--border);
