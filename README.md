@@ -65,7 +65,7 @@ python scripts/dev_server.py
 
 ## GitHub Actions 自動定時更新新書
 
-專案內建 [`.github/workflows/sync-books.yml`](.github/workflows/sync-books.yml)，每月 5 號與 20 號會自動抓取國圖最新兩個月的開放書目，並增量寫入 Cloudflare D1（保留既有封面與簡介）。
+專案內建 [`.github/workflows/sync-books.yml`](.github/workflows/sync-books.yml)，每月 5 號與 20 號會自動抓取國圖最新兩個月的開放書目，並增量寫入 Cloudflare D1（保留既有封面與簡介）。接著用 `scripts/fetch_new_covers.py` 向 Google 圖書補近 6 個月實體新書的封面，首頁「最新出版實體新書」只顯示有封面的書。
 
 啟用方式：在 GitHub Repository 的 **Settings → Secrets and variables → Actions** 新增以下 2 個 Secrets：
 - `CLOUDFLARE_API_TOKEN`（需具備 `Account > D1 > Edit` 權限）

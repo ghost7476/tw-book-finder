@@ -98,7 +98,7 @@ function escHtml(str) {
 }
 
 // Bump when the shape of /api/books items changes, so 24h edge-cached responses are not reused
-const API_VERSION = "7";
+const API_VERSION = "8";
 
 const AGE_LABELS = {
   "0-3": "0–3 歲",
@@ -668,7 +668,11 @@ function openModal(book, cardEl) {
           els.modalSummaryWrap.hidden = false;
           els.modalSummary.textContent = book.summary;
         }
+      }
+      if (book.summary) {
         els.modalEnrichHint.hidden = true;
+      } else if (book.cover_url) {
+        els.modalEnrichHint.textContent = "目前查不到這本書的內容簡介，可點擊下方「博客來查詢」或「全國圖書館」查看介紹。";
       } else {
         els.modalEnrichHint.textContent = "此書暫未收錄於 Google Books／Open Library 開放圖庫（台灣多數實體書封屬書商授權資源），可點擊下方「博客來查詢」或「全國圖書館」查看實體書封與完整書訊。";
       }
@@ -734,7 +738,7 @@ async function loadHomeShelves() {
     const [obRes, mocRes, latestRes] = await Promise.all([
       fetch(`/api/books?v=${API_VERSION}&award=Openbook&no_count=1&sort=date_desc&limit=5`).then((r) => r.json()),
       fetch(`/api/books?v=${API_VERSION}&moc_star=1&has_cover=1&no_count=1&sort=date_desc&limit=5`).then((r) => r.json()),
-      fetch(`/api/books?v=${API_VERSION}&media_type=%E5%9C%96%E6%9B%B8&safe=1&hide_exam=1&published_only=1&no_count=1&sort=date_desc&limit=10`).then((r) => r.json()),
+      fetch(`/api/books?v=${API_VERSION}&media_type=%E5%9C%96%E6%9B%B8&safe=1&hide_exam=1&published_only=1&has_cover=1&no_count=1&sort=date_desc&limit=10`).then((r) => r.json()),
     ]);
     if (obRes.error || mocRes.error || latestRes.error) {
       els.homeShelves.hidden = true;
@@ -1006,6 +1010,7 @@ if (els.moreLatestBtn) {
   els.moreLatestBtn.addEventListener("click", () => {
     applyPreset("reset");
     state.media_type = "圖書";
+    state.has_cover = true;
     state.sort = "date_desc";
     syncControlsFromState();
     loadBooks(false);
