@@ -3,6 +3,10 @@ Incremental open-data sync for GitHub Actions -> Cloudflare D1.
 Downloads only the latest 2 months from data.gov.tw dataset 6730 (NCL ISBN CSV)
 and writes an UPSERT SQL file (data/d1_sync_latest.sql) that preserves existing
 cover_url, summary, enriched_at, and MOC metadata.
+
+D1's free tier allows 100,000 row writes a day and one book costs about 15 (every index counts).
+So unchanged books are skipped, and each run takes half of the books: odd days one half, even
+days the other. The workflow runs on two days in a row to cover both.
 """
 
 from datetime import datetime
@@ -36,6 +40,17 @@ def compute_flags(b: dict) -> tuple[int, int]:
         or any(k in title for k in EXAM_TITLE_KEYWORDS)
     ) else 0
     return is_safe, is_exam
+
+
+KEEP_IF_EMPTY = ("age_group", "category", "subject", "keywords")
+UPDATES = {
+    c: f"CASE WHEN excluded.{c}!='' THEN excluded.{c} ELSE books.{c} END" if c in KEEP_IF_EMPTY else f"excluded.{c}"
+    for c in (
+        "title", "author", "publisher", "pub_date", "pub_year", "age_group", "rating", "category",
+        "subject", "media_type", "keywords", "is_safe", "is_exam",
+    )
+}
+UPDATES["price"] = "CASE WHEN excluded.price>0 THEN excluded.price ELSE books.price END"
 
 
 def esc(v) -> str:
@@ -82,7 +97,10 @@ def main():
         "price", "keywords", "source", "is_safe", "is_exam"
     ]
     col_list = ",".join(cols)
-    items = list(all_books.values())
+    half = datetime.now().day % 2
+    items = [b for b in all_books.values() if (b["isbn"][-1] in "13579") == half]
+    set_sql = ", ".join(f"{c}={v}" for c, v in UPDATES.items())
+    changed_sql = " OR ".join(f"books.{c} IS NOT {v}" for c, v in UPDATES.items())
     for b in items:
         b["is_safe"], b["is_exam"] = compute_flags(b)
 
@@ -94,21 +112,7 @@ def main():
         stmt = (
             f"INSERT INTO books ({col_list}) VALUES "
             + ",".join(tuples)
-            + " ON CONFLICT(isbn) DO UPDATE SET "
-            "title=excluded.title, "
-            "author=excluded.author, "
-            "publisher=excluded.publisher, "
-            "pub_date=excluded.pub_date, "
-            "pub_year=excluded.pub_year, "
-            "age_group=CASE WHEN excluded.age_group!='' THEN excluded.age_group ELSE books.age_group END, "
-            "rating=excluded.rating, "
-            "category=CASE WHEN excluded.category!='' THEN excluded.category ELSE books.category END, "
-            "subject=CASE WHEN excluded.subject!='' THEN excluded.subject ELSE books.subject END, "
-            "media_type=excluded.media_type, "
-            "price=CASE WHEN excluded.price>0 THEN excluded.price ELSE books.price END, "
-            "keywords=CASE WHEN excluded.keywords!='' THEN excluded.keywords ELSE books.keywords END, "
-            "is_safe=excluded.is_safe, "
-            "is_exam=excluded.is_exam;"
+            + f" ON CONFLICT(isbn) DO UPDATE SET {set_sql} WHERE {changed_sql};"
         )
         lines.append(stmt)
 
@@ -117,9 +121,14 @@ def main():
     lines.append(f"INSERT OR REPLACE INTO meta (key, value) VALUES ('updated_at', {esc(now_str)});")
     lines.append(f"INSERT OR REPLACE INTO meta (key, value) VALUES ('latest_month', {esc(latest_ym)});")
     lines.append("INSERT OR REPLACE INTO meta (key, value) VALUES ('total_books', CAST((SELECT COUNT(*) FROM books) AS TEXT));")
+    # The homepage reads its book count from stats_json
+    lines.append(
+        "UPDATE meta SET value = json_set(value, '$.total_books', "
+        "(SELECT CAST(value AS INTEGER) FROM meta WHERE key = 'total_books')) WHERE key = 'stats_json';"
+    )
 
     OUT_SQL.write_text("\n".join(lines), encoding="utf-8")
-    print(f"Wrote {len(items):,} book upserts ({len(lines)} SQL statements) to {OUT_SQL}")
+    print(f"Wrote {len(items):,} of {len(all_books):,} book upserts ({len(lines)} SQL statements) to {OUT_SQL}")
 
 
 if __name__ == "__main__":

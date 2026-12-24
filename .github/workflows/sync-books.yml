@@ -2,8 +2,9 @@ name: Sync Latest Taiwan Books to Cloudflare D1
 
 on:
   schedule:
-    # Runs at 02:00 UTC (10:00 Taipei) on the 5th and 20th of every month
-    - cron: "0 2 5,20 * *"
+    # Runs at 02:00 UTC (10:00 Taipei) on the 5th, 6th, 20th and 21st: each day syncs half of the
+    # books, to stay under D1's daily write limit (see scripts/sync_latest.py)
+    - cron: "0 2 5,6,20,21 * *"
   workflow_dispatch:
 
 jobs:
