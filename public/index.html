@@ -3,10 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#C2410C" />
   <title>台灣圖書分齡探索站｜依年齡、分類與安全分級找好書</title>
-  <link rel="stylesheet" href="/styles.css?v=7" />
+  <link rel="stylesheet" href="/styles.css?v=8" />
 </head>
 <body>
+  <a class="skip-link" href="#main-content">跳至主要內容</a>
   <header class="hero">
     <div class="container hero-inner">
       <div>
@@ -21,13 +23,13 @@
     </div>
   </header>
 
-  <main class="container">
+  <main class="container" id="main-content">
     <!-- Quick Presets -->
     <section class="presets" aria-label="快速情境篩選">
-      <button class="preset-btn" data-preset="moc_all">🌟 文化部精選好書</button>
-      <button class="preset-btn" data-preset="moc_star">⭐ 文化部精選之星</button>
-      <button class="preset-btn" data-preset="openbook_all">🏅 Openbook 歷年好書獎</button>
-      <button class="preset-btn preset-reset" data-preset="reset">↺ 重設篩選</button>
+      <button type="button" class="preset-btn" data-preset="moc_all">🌟 文化部精選好書</button>
+      <button type="button" class="preset-btn" data-preset="moc_star">⭐ 文化部精選之星</button>
+      <button type="button" class="preset-btn" data-preset="openbook_all">🏅 Openbook 歷年好書獎</button>
+      <button type="button" class="preset-btn preset-reset" data-preset="reset">↺ 重設篩選</button>
     </section>
 
     <!-- Filter Panel -->
@@ -36,24 +38,25 @@
         <input
           type="search"
           id="qInput"
+          aria-label="搜尋書名、作者、ISBN 或自然語句"
           placeholder="試試自然輸入：「8歲 恐龍繪本」、「2025 國小武俠漫畫」、「劍尊歸來」或書名/作者/ISBN…"
           autocomplete="off"
         />
-        <button id="searchBtn" class="btn-primary">智慧搜尋</button>
+        <button type="button" id="searchBtn" class="btn-primary">智慧搜尋</button>
       </div>
 
       <div class="topic-bar" id="topicBar" aria-label="主題興趣篩選">
         <span class="topic-label">主題標籤：</span>
-        <button class="topic-chip" data-topic="武俠">⚔️ 武俠功夫</button>
-        <button class="topic-chip" data-topic="推理">🔍 推理偵探</button>
-        <button class="topic-chip" data-topic="恐龍">🦕 恐龍動物</button>
-        <button class="topic-chip" data-topic="科普">🧪 科普實驗</button>
-        <button class="topic-chip" data-topic="歷史">🏛️ 歷史成語</button>
-        <button class="topic-chip" data-topic="奇幻">🧙 奇幻冒險</button>
-        <button class="topic-chip" data-topic="幽默">😂 幽默爆笑</button>
-        <button class="topic-chip" data-topic="運動">⚽ 運動熱血</button>
-        <button class="topic-chip" data-topic="理財">💰 理財生活</button>
-        <button class="topic-chip" data-topic="料理">🍳 料理美食</button>
+        <button type="button" class="topic-chip" data-topic="武俠">⚔️ 武俠功夫</button>
+        <button type="button" class="topic-chip" data-topic="推理">🔍 推理偵探</button>
+        <button type="button" class="topic-chip" data-topic="恐龍">🦕 恐龍動物</button>
+        <button type="button" class="topic-chip" data-topic="科普">🧪 科普實驗</button>
+        <button type="button" class="topic-chip" data-topic="歷史">🏛️ 歷史成語</button>
+        <button type="button" class="topic-chip" data-topic="奇幻">🧙 奇幻冒險</button>
+        <button type="button" class="topic-chip" data-topic="幽默">😂 幽默爆笑</button>
+        <button type="button" class="topic-chip" data-topic="運動">⚽ 運動熱血</button>
+        <button type="button" class="topic-chip" data-topic="理財">💰 理財生活</button>
+        <button type="button" class="topic-chip" data-topic="料理">🍳 料理美食</button>
       </div>
 
       <div class="filter-grid">
@@ -150,7 +153,7 @@
             <h2>🏆 最新得獎與專家推薦</h2>
             <p class="shelf-sub">2026 Openbook 好書獎 × 文化部精選之星（皆附真實封面與專家推薦語）</p>
           </div>
-          <button class="shelf-more-btn" id="moreRecommendedBtn">看全部推薦 →</button>
+          <button type="button" class="shelf-more-btn" id="moreRecommendedBtn">看全部推薦 →</button>
         </div>
         <div id="recommendedShelf" class="shelf-row">載入推薦書單中…</div>
       </div>
@@ -161,7 +164,7 @@
             <h2>🆕 最新出版實體新書</h2>
             <p class="shelf-sub">已經出版、查得到封面的新書（已自動過濾限制級與考試用書）</p>
           </div>
-          <button class="shelf-more-btn" id="moreLatestBtn">看更多有封面的新書 →</button>
+          <button type="button" class="shelf-more-btn" id="moreLatestBtn">看更多有封面的新書 →</button>
         </div>
         <div id="latestShelf" class="shelf-row">載入最新出版中…</div>
       </div>
@@ -175,10 +178,10 @@
           <p class="shelf-sub">從文化部與 Openbook 評選的好書中，依年齡每天換一批</p>
         </div>
         <div class="pick-tabs" id="pickTabs" role="group" aria-label="選擇年齡">
-          <button class="pick-tab" data-age="0-6">6 歲以下</button>
-          <button class="pick-tab" data-age="6-9">6–9 歲</button>
-          <button class="pick-tab" data-age="9-12">9–12 歲</button>
-          <button class="pick-tab" data-age="12-18">12–18 歲</button>
+          <button type="button" class="pick-tab" data-age="0-6">6 歲以下</button>
+          <button type="button" class="pick-tab" data-age="6-9">6–9 歲</button>
+          <button type="button" class="pick-tab" data-age="9-12">9–12 歲</button>
+          <button type="button" class="pick-tab" data-age="12-18">12–18 歲</button>
         </div>
       </div>
       <div id="pickGrid" class="book-grid" aria-live="polite"></div>
@@ -200,11 +203,11 @@
   </main>
 
   <!-- Detail Modal -->
-  <dialog id="detailModal" class="modal">
+  <dialog id="detailModal" class="modal" aria-labelledby="modalTitle">
     <div class="modal-content">
       <div class="modal-header">
         <div id="modalBadges" class="badges"></div>
-        <button id="closeModalBtn" class="icon-btn" aria-label="關閉">✕</button>
+        <button type="button" id="closeModalBtn" class="icon-btn" aria-label="關閉書籍詳情">✕</button>
       </div>
       <div class="modal-hero">
         <div id="modalCoverWrap" class="modal-cover-wrap"></div>
@@ -226,7 +229,7 @@
   <footer class="footer">
     <div class="container footer-grid">
       <div class="footer-col">
-        <h4>📚 書目資料來源</h4>
+        <h3>📚 書目資料來源</h3>
         <ul>
           <li><a href="https://data.gov.tw/dataset/6730" target="_blank" rel="noopener">國家圖書館「臺灣出版新書預告書訊」</a>（政府資料開放平臺資料集 6730）</li>
           <li><a href="https://book.moc.gov.tw/" target="_blank" rel="noopener">文化部「中小學生讀物選介」</a>（官方評選書單與分齡建議）</li>
@@ -234,7 +237,7 @@
         </ul>
       </div>
       <div class="footer-col">
-        <h4>🖼️ 封面圖片與簡介來源</h4>
+        <h3>🖼️ 封面圖片與簡介來源</h3>
         <ul>
           <li>文化部「中小學生讀物選介」官方書封與評選簡介（<code>book.moc.gov.tw</code>）</li>
           <li>Openbook 閱讀誌歷年好書獎專題圖片與評審推薦語（<code>openbook.org.tw</code>）</li>
@@ -257,6 +260,6 @@
     </div>
   </footer>
 
-  <script src="/app.js?v=25"></script>
+  <script src="/app.js?v=26"></script>
 </body>
 </html>

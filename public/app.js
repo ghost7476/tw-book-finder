@@ -268,10 +268,14 @@ function syncControlsFromState() {
   els.yearBeforeCheck.checked = Boolean(state.year && state.year_to && !state.year_from);
 
   document.querySelectorAll(".preset-btn").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.preset === state.activePreset);
+    const isActive = btn.dataset.preset === state.activePreset;
+    btn.classList.toggle("active", isActive);
+    btn.setAttribute("aria-pressed", isActive ? "true" : "false");
   });
   document.querySelectorAll(".topic-chip").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.topic === state.topicKey);
+    const isActive = btn.dataset.topic === state.topicKey;
+    btn.classList.toggle("active", isActive);
+    btn.setAttribute("aria-pressed", isActive ? "true" : "false");
   });
 }
 
@@ -1009,7 +1013,7 @@ function onFilterChange() {
 
 els.searchBtn.addEventListener("click", onSmartSearch);
 els.qInput.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") onSmartSearch();
+  if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) onSmartSearch();
 });
 [els.ageSelect, els.categorySelect, els.mediaSelect, els.yearSelect, els.sortSelect, els.safeCheck, els.hideExamCheck, els.mocOnlyCheck, els.hasCoverCheck].forEach(
   (el) => el.addEventListener("change", onFilterChange)

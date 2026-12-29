@@ -1,9 +1,10 @@
 :root {
+  color-scheme: light;
   --bg: #faf7f2;
   --surface: #ffffff;
   --surface-alt: #f3ede3;
   --text: #1f2937;
-  --muted: #6b7280;
+  --muted: #525965;
   --border: #e5dfd5;
   --accent: #c2410c;
   --accent-hover: #9a3412;
@@ -144,6 +145,7 @@ body {
 
 .search-row input {
   flex: 1;
+  min-width: 0;
   padding: 11px 14px;
   font-size: 15px;
   border: 1px solid var(--border);
@@ -162,10 +164,22 @@ body {
   color: #fff;
   border: none;
   border-radius: 10px;
-  padding: 0 22px;
+  padding: 11px 20px;
   font-size: 15px;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
+}
+
+@media (max-width: 480px) {
+  .search-row {
+    flex-direction: column;
+  }
+  .btn-primary {
+    width: 100%;
+    min-height: 44px;
+  }
 }
 
 .btn-primary:hover {
@@ -525,7 +539,7 @@ body {
 }
 
 .vc-cat {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;
   opacity: 0.85;
@@ -547,7 +561,7 @@ body {
 }
 
 .vc-pub {
-  font-size: 10px;
+  font-size: 11px;
   opacity: 0.78;
   white-space: nowrap;
   overflow: hidden;
@@ -822,6 +836,7 @@ body {
   gap: 18px 28px;
 }
 
+.footer-col h3,
 .footer-col h4 {
   margin: 0 0 8px;
   font-size: 13.5px;
@@ -850,4 +865,74 @@ body {
   padding-top: 14px;
   border-top: 1px dashed var(--border);
   line-height: 1.65;
+}
+
+/* UI/UX Pro Max Enhancement Layer */
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 1000;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 8px 24px rgba(31, 41, 55, 0.25);
+  transform: translateY(-160%);
+  transition: transform 0.16s ease;
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: translateY(0);
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+body {
+  padding-bottom: max(0px, env(safe-area-inset-bottom));
+}
+
+.hero {
+  padding-top: max(28px, env(safe-area-inset-top));
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+button,
+a,
+select,
+input {
+  touch-action: manipulation;
+}
+
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.modal-content {
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
